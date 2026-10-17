@@ -18,11 +18,13 @@ let activeToolFamilyFilter = null;
 // Currently active material filter: null or string e.g. "C"
 let activeMaterialFilter = null;
 
-// Cached filter definitions for re-rendering upon language switch
-let cachedAttributes = [];
-let cachedFamilies = [];
-let cachedMaterials = [];
-let cachedBrands = [];
+// Filter sections from custom_webshop.api.catalog_filters.get_catalog_filters
+// (order, visibility, labels and folders are managed in /admin → Catalog Filters)
+let cachedFilterSections = [];
+// { sectionKey: Map(value -> admin label) } — used for options and chips
+let filterLabelMaps = {};
+
+const BRAND_ATTRIBUTE = "Brand - الماركة";
 
 function getCatalogQueryArgs(extraArgs = {}) {
     return {
@@ -154,15 +156,20 @@ function renderActiveFilterChips() {
 
     // Tool family filter chips
     if (activeToolFamilyFilter) {
+        const title = sectionTitleByKey("tool_family", Store.t("filter_tool_family"));
         activeToolFamilyFilter.split(",").forEach(tf => {
             chips.push({
                 type: "tool_family",
-                label: `${Store.t("filter_tool_family")}: ${tf}`,
+                label: `${Store.escapeHtml(title)}: ${Store.escapeHtml(filterValueLabel("tool_family", tf))}`,
                 clear: () => {
-                    const box = document.querySelector(`input[name="tool-family-filter"][value="${tf}"]`);
+                    const box = findFilterInput("tool-family-filter", tf);
                     if (box) {
                         box.checked = false;
                         onToolFamilyCheckboxChange(box);
+                    } else {
+                        activeToolFamilyFilter = removeCsvValue(activeToolFamilyFilter, tf);
+                        renderActiveFilterChips();
+                        loadCatalogProducts();
                     }
                 }
             });
@@ -171,15 +178,20 @@ function renderActiveFilterChips() {
 
     // Material filter chips
     if (activeMaterialFilter) {
+        const title = sectionTitleByKey("material", Store.t("filter_material"));
         activeMaterialFilter.split(",").forEach(mat => {
             chips.push({
                 type: "material",
-                label: `${Store.t("filter_material")}: ${Store.materialLabel(mat)}`,
+                label: `${Store.escapeHtml(title)}: ${Store.escapeHtml(filterValueLabel("material", mat))}`,
                 clear: () => {
-                    const box = document.querySelector(`input[name="material-filter"][value="${mat}"]`);
+                    const box = findFilterInput("material-filter", mat);
                     if (box) {
                         box.checked = false;
                         onMaterialCheckboxChange(box);
+                    } else {
+                        activeMaterialFilter = removeCsvValue(activeMaterialFilter, mat);
+                        renderActiveFilterChips();
+                        loadCatalogProducts();
                     }
                 }
             });
@@ -188,22 +200,19 @@ function renderActiveFilterChips() {
 
     // Attribute & Brand chips
     for (const [attr, vals] of Object.entries(activeAttributeFilter)) {
+        const isBrand = attr === BRAND_ATTRIBUTE;
+        const sectionKey = sectionKeyForAttribute(attr);
+        const attrLabel = sectionTitleByKey(sectionKey, isBrand ? Store.t("filter_brand") : attr);
         vals.forEach(val => {
-            const attrLabel = attr === "Brand - الماركة" ? Store.t("filter_brand") : attr;
             chips.push({
                 type: "attr",
-                label: `${attrLabel}: ${val}`,
+                label: `${Store.escapeHtml(attrLabel)}: ${Store.escapeHtml(filterValueLabel(sectionKey, val))}`,
                 clear: () => {
-                    if (attr === "Brand - الماركة") {
-                        onBrandFilterChange("all");
-                        const r = document.querySelector('input[name="brand-filter"][value="all"]');
-                        if (r) r.checked = true;
-                    } else {
-                        onAttributeFilterChange(attr, "all");
-                        const safe = attr.replace(/\s+/g, "-");
-                        const r = document.querySelector(`input[name="attr-filter-${safe}"][value="all"]`);
-                        if (r) r.checked = true;
-                    }
+                    if (isBrand) onBrandFilterChange("all");
+                    else onAttributeFilterChange(attr, "all");
+                    const r = [...document.querySelectorAll('#catalog-filter-sections input[type="radio"][value="all"]')]
+                        .find(el => el.dataset.filterAttr === attr);
+                    if (r) r.checked = true;
                 }
             });
         });
@@ -296,179 +305,201 @@ window.toggleSectionCollapse = function(headerEl) {
     }
 };
 
-/* ── Build attribute filter sidebar ──────────────────────────────────────── */
-function buildAttributeFilters(attrs) {
-    // Filter out brand attribute since it has its own dedicated filter card right after material
-    const filteredAttrs = (attrs || []).filter(attr => {
-        const name = (attr.attribute || "").toLowerCase();
-        return name !== "brand - الماركة".toLowerCase() && name !== "brand" && !name.includes("الماركة");
+/* ── Filter section helpers (config from admin → Catalog Filters) ────────── */
+function sectionKeyForAttribute(attr) {
+    return attr === BRAND_ATTRIBUTE ? "brand" : `attr:${attr}`;
+}
+
+// Admin label → built-in label (materials keep their EN/AR names) → raw value.
+function filterValueLabel(sectionKey, value) {
+    const label = filterLabelMaps[sectionKey] && filterLabelMaps[sectionKey].get(value);
+    if (label) return label;
+    if (sectionKey === "material") return Store.materialLabel(value);
+    return value;
+}
+
+function filterSectionTitle(section) {
+    if (section.title) return section.title;
+    if (section.type === "tool_family") return Store.t("filter_tool_family");
+    if (section.type === "material") return Store.t("filter_material");
+    if (section.type === "brand") return Store.t("filter_brand");
+    return section.attribute || section.key;
+}
+
+function sectionTitleByKey(key, fallback) {
+    const section = cachedFilterSections.find(s => s.key === key);
+    return section ? filterSectionTitle(section) : fallback;
+}
+
+function findFilterInput(name, value) {
+    return [...document.querySelectorAll(`#catalog-filter-sections input[name="${name}"]`)]
+        .find(el => el.value === value) || null;
+}
+
+function removeCsvValue(csv, value) {
+    const rest = (csv || "").split(",").filter(v => v && v !== value);
+    return rest.length ? rest.join(",") : null;
+}
+
+function csvToUpperSet(csv) {
+    return new Set(csv ? csv.split(",").map(v => v.trim().toUpperCase()).filter(Boolean) : []);
+}
+
+function checkboxOptionHTML(name, value, label, checked, extraAttrs = "") {
+    return `
+        <label class="checkbox-label">
+            <input type="checkbox" name="${name}" value="${Store.escapeAttr(value)}" ${checked ? "checked" : ""} ${extraAttrs}>
+            <span>${Store.escapeHtml(label)}</span>
+        </label>`;
+}
+
+/* Cutting Tool: "All" + folders (collapsible, own checkbox) + loose tools */
+function toolFamilyOptionItems(section) {
+    const selected = csvToUpperSet(activeToolFamilyFilter);
+    const items = [checkboxOptionHTML("tool-family-filter", "all", Store.t("filter_all"), !selected.size)];
+
+    (section.folders || []).forEach(folder => {
+        const fid = Store.escapeAttr(folder.id);
+        const open = folder.values.some(v => selected.has(v.value.toUpperCase()));
+        const children = folder.values.map(v => checkboxOptionHTML(
+            "tool-family-filter", v.value, filterValueLabel(section.key, v.value),
+            selected.has(v.value.toUpperCase()), `data-folder-id="${fid}"`
+        )).join("");
+        items.push(`
+        <div class="filter-folder${open ? " is-open" : ""}" data-folder-id="${fid}">
+            <div class="filter-folder-head">
+                <label class="checkbox-label">
+                    <input type="checkbox" class="tf-folder-cb" data-folder-id="${fid}">
+                    <i data-lucide="folder" class="filter-folder-icon"></i>
+                    <span>${Store.escapeHtml(folder.label)}</span>
+                    <span class="filter-folder-count">${folder.values.length}</span>
+                </label>
+                <button type="button" class="filter-folder-toggle" aria-expanded="${open}" aria-label="${Store.escapeAttr(folder.label)}">
+                    <i data-lucide="chevron-down"></i>
+                </button>
+            </div>
+            <div class="filter-folder-children">${children}</div>
+        </div>`);
     });
-    cachedAttributes = filteredAttrs;
-    const container = document.getElementById("attribute-filters-container");
+
+    section.values.forEach(v => items.push(checkboxOptionHTML(
+        "tool-family-filter", v.value, filterValueLabel(section.key, v.value), selected.has(v.value.toUpperCase())
+    )));
+    return items;
+}
+
+function materialOptionItems(section) {
+    const selected = csvToUpperSet(activeMaterialFilter);
+    return [
+        checkboxOptionHTML("material-filter", "all", Store.t("filter_all"), !selected.size),
+        ...section.values.map(v => checkboxOptionHTML(
+            "material-filter", v.value, filterValueLabel(section.key, v.value), selected.has(v.value.toUpperCase())
+        )),
+    ];
+}
+
+/* Brand and ERP attributes: single-select radios */
+function radioOptionItems(section) {
+    const isBrand = section.type === "brand";
+    const attr = isBrand ? BRAND_ATTRIBUTE : section.attribute;
+    const name = isBrand ? "brand-filter" : `attr-filter-${attr.replace(/\s+/g, "-")}`;
+    const current = activeAttributeFilter[attr] ? activeAttributeFilter[attr][0] : "all";
+    const radio = (value, label) => `
+        <label class="checkbox-label">
+            <input type="radio" name="${Store.escapeAttr(name)}" value="${Store.escapeAttr(value)}"
+                data-filter-attr="${Store.escapeAttr(attr)}" ${current === value ? "checked" : ""}>
+            <span>${Store.escapeHtml(label)}</span>
+        </label>`;
+    return [
+        radio("all", isBrand ? Store.t("filter_all_brands") : Store.t("filter_all")),
+        ...section.values.map(v => radio(v.value, filterValueLabel(section.key, v.value))),
+    ];
+}
+
+/* ── Build the whole filter sidebar in the configured order ──────────────── */
+function buildCatalogFilterSections(sections) {
+    cachedFilterSections = Array.isArray(sections) ? sections : [];
+    filterLabelMaps = {};
+    cachedFilterSections.forEach(s => {
+        const map = new Map();
+        (s.values || []).forEach(v => map.set(v.value, v.label));
+        (s.folders || []).forEach(f => f.values.forEach(v => map.set(v.value, v.label)));
+        filterLabelMaps[s.key] = map;
+    });
+
+    const container = document.getElementById("catalog-filter-sections");
     if (!container) return;
 
-    if (!filteredAttrs.length) {
-        container.innerHTML = "";
-        return;
-    }
-
-    container.innerHTML = filteredAttrs.map(attr => {
-        const safeName = attr.attribute.replace(/\s+/g, "-");
-        return `
-        <div class="filter-card" id="filter-card-attr-${safeName}">
+    container.innerHTML = cachedFilterSections.map((s, idx) => `
+        <div class="filter-card" id="filter-card-${idx}" data-section-key="${Store.escapeAttr(s.key)}">
             <div class="filter-header-row" onclick="toggleSectionCollapse(this)">
-                <h3 class="filter-title">${Store.escapeHtml(attr.attribute)}</h3>
+                <h3 class="filter-title">${Store.escapeHtml(filterSectionTitle(s))}</h3>
                 <button type="button" class="filter-section-toggle" aria-label="Toggle Section">−</button>
             </div>
             <div class="filter-section-body">
-                <div class="filter-options" id="filter-opts-attr-${safeName}"></div>
+                <div class="filter-options" id="filter-opts-${idx}"></div>
             </div>
-        </div>`;
-    }).join("");
+        </div>`).join("");
 
-    filteredAttrs.forEach(attr => {
-        const safeName = attr.attribute.replace(/\s+/g, "-");
-        const optionsEl = document.getElementById(`filter-opts-attr-${safeName}`);
+    cachedFilterSections.forEach((s, idx) => {
+        const optionsEl = document.getElementById(`filter-opts-${idx}`);
         if (!optionsEl) return;
-        const currentSelected = activeAttributeFilter[attr.attribute] ? activeAttributeFilter[attr.attribute][0] : "all";
-        const allLabel = `<label class="checkbox-label">
-            <input type="radio" name="attr-filter-${safeName}" value="all" ${currentSelected === "all" ? "checked" : ""} onchange="onAttributeFilterChange('${attr.attribute}', 'all')">
-            <span>${Store.t("filter_all")}</span>
-        </label>`;
-        const valueLabels = attr.values.map(v => `
-            <label class="checkbox-label">
-                <input type="radio" name="attr-filter-${safeName}" value="${Store.escapeAttr(v)}" ${currentSelected === v ? "checked" : ""} onchange="onAttributeFilterChange('${attr.attribute}', '${Store.escapeAttr(v)}')">
-                <span>${Store.escapeHtml(v)}</span>
-            </label>`);
-        renderFilterOptions(optionsEl, [allLabel, ...valueLabels], `attr-${safeName}`);
+        let items;
+        if (s.type === "tool_family") items = toolFamilyOptionItems(s);
+        else if (s.type === "material") items = materialOptionItems(s);
+        else items = radioOptionItems(s);
+        renderFilterOptions(optionsEl, items, `section-${idx}`);
+    });
+
+    syncToolFamilyFolders();
+    if (window.lucide) lucide.createIcons({ nodes: [container] });
+}
+
+/* Folder checkbox = checked when all its tools are, "partial" when some are */
+function syncToolFamilyFolders() {
+    document.querySelectorAll("#catalog-filter-sections .tf-folder-cb").forEach(folderBox => {
+        const kids = [...document.querySelectorAll(
+            `#catalog-filter-sections input[name="tool-family-filter"][data-folder-id="${CSS.escape(folderBox.dataset.folderId)}"]`
+        )];
+        const n = kids.filter(k => k.checked).length;
+        folderBox.checked = kids.length > 0 && n === kids.length;
+        folderBox.indeterminate = n > 0 && n < kids.length;
     });
 }
 
-/* ── Build brand filter sidebar ──────────────────────────────────── */
-function buildBrandFilters(brands) {
-    cachedBrands = brands || [];
-    const brandList = document.getElementById("brand-filter-list");
-    if (!brandList) return;
-
-    if (!brands || !brands.length) {
-        brandList.innerHTML = `<p style="color:var(--text-muted);font-size:0.85rem;">${Store.lang === 'ar' ? 'لا توجد علامات تجارية' : 'No brands found.'}</p>`;
-        return;
-    }
-
-    const currentBrand = activeAttributeFilter["Brand - الماركة"] ? activeAttributeFilter["Brand - الماركة"][0] : "all";
-
-    const brandItems = [
-        `<label class="checkbox-label">
-            <input type="radio" name="brand-filter" value="all" ${currentBrand === "all" ? "checked" : ""} onchange="onBrandFilterChange('all')">
-            <span>${Store.t("filter_all_brands")}</span>
-        </label>`,
-        ...brands.map(b => `
-        <label class="checkbox-label">
-            <input type="radio" name="brand-filter" value="${Store.escapeAttr(b)}" ${currentBrand === b ? "checked" : ""} onchange="onBrandFilterChange('${Store.escapeAttr(b)}')">
-            <span>${Store.escapeHtml(b)}</span>
-        </label>`),
-    ];
-    renderFilterOptions(brandList, brandItems, "brand");
-}
-
-/* ── Build tool-family filter sidebar ────────────────────────────────────── */
-function buildToolFamilyFilters(families, initialValues) {
-    cachedFamilies = families || [];
-    const container = document.getElementById("tool-family-filters-container");
+/* One delegated listener for every filter input (no inline handler strings) */
+function initFilterSectionEvents() {
+    const container = document.getElementById("catalog-filter-sections");
     if (!container) return;
 
-    if (!families || !families.length) {
-        container.innerHTML = "";
-        return;
-    }
+    container.addEventListener("change", e => {
+        const el = e.target;
+        if (el.classList.contains("tf-folder-cb")) return onToolFamilyFolderChange(el);
+        if (el.name === "tool-family-filter") return onToolFamilyCheckboxChange(el);
+        if (el.name === "material-filter") return onMaterialCheckboxChange(el);
+        if (el.type === "radio" && el.dataset.filterAttr) {
+            const attr = el.dataset.filterAttr;
+            if (attr === BRAND_ATTRIBUTE) onBrandFilterChange(el.value);
+            else onAttributeFilterChange(attr, el.value);
+        }
+    });
 
-    const activeVals = activeToolFamilyFilter || initialValues || "";
-    const preSelected = new Set(
-        activeVals ? activeVals.split(",").map(v => v.trim().toUpperCase()) : []
-    );
-    const hasSelection = preSelected.size > 0;
-
-    container.innerHTML = `
-        <div class="filter-card" id="filter-card-tool-family">
-            <div class="filter-header-row" onclick="toggleSectionCollapse(this)">
-                <h3 class="filter-title">${Store.t("filter_tool_family")}</h3>
-                <button type="button" class="filter-section-toggle" aria-label="Toggle Section">−</button>
-            </div>
-            <div class="filter-section-body">
-                <div class="filter-options" id="filter-opts-tool-family"></div>
-            </div>
-        </div>`;
-
-    const tfItems = [
-        `<label class="checkbox-label">
-            <input type="checkbox" name="tool-family-filter" value="all" ${!hasSelection ? "checked" : ""}
-                onchange="onToolFamilyCheckboxChange(this)">
-            <span>${Store.t("filter_all")}</span>
-        </label>`,
-        ...families.map(f => {
-            const val = Store.escapeAttr(f.tool_family);
-            const checked = preSelected.has(f.tool_family.toUpperCase()) ? "checked" : "";
-            return `
-        <label class="checkbox-label">
-            <input type="checkbox" name="tool-family-filter" value="${val}" ${checked}
-                onchange="onToolFamilyCheckboxChange(this)">
-            <span>${Store.escapeHtml(f.tool_family)}</span>
-        </label>`;
-        }),
-    ];
-    const tfOptsEl = document.getElementById("filter-opts-tool-family");
-    if (tfOptsEl) renderFilterOptions(tfOptsEl, tfItems, "tool-family");
+    container.addEventListener("click", e => {
+        const btn = e.target.closest(".filter-folder-toggle");
+        if (!btn) return;
+        e.preventDefault();
+        const folder = btn.closest(".filter-folder");
+        const open = folder.classList.toggle("is-open");
+        btn.setAttribute("aria-expanded", String(open));
+    });
 }
 
-/* ── Build material filter sidebar ──────────────────────────────────────── */
-function buildMaterialFilters(materials, initialValues) {
-    cachedMaterials = materials || [];
-    const container = document.getElementById("material-filters-container");
-    if (!container) return;
-
-    if (!materials || !materials.length) {
-        container.innerHTML = "";
-        return;
-    }
-
-    const activeVals = activeMaterialFilter || initialValues || "";
-    const preSelected = new Set(
-        activeVals ? activeVals.split(",").map(v => v.trim().toUpperCase()) : []
-    );
-    const hasSelection = preSelected.size > 0;
-
-    container.innerHTML = `
-        <div class="filter-card" id="filter-card-material">
-            <div class="filter-header-row" onclick="toggleSectionCollapse(this)">
-                <h3 class="filter-title">${Store.t("filter_material")}</h3>
-                <button type="button" class="filter-section-toggle" aria-label="Toggle Section">−</button>
-            </div>
-            <div class="filter-section-body">
-                <div class="filter-options" id="filter-opts-material"></div>
-            </div>
-        </div>`;
-
-    const matItems = [
-        `<label class="checkbox-label">
-            <input type="checkbox" name="material-filter" value="all" ${!hasSelection ? "checked" : ""}
-                onchange="onMaterialCheckboxChange(this)">
-            <span>${Store.t("filter_all")}</span>
-        </label>`,
-        ...materials.map(m => {
-            const val = Store.escapeAttr(m.material);
-            const checked = preSelected.has(m.material.toUpperCase()) ? "checked" : "";
-            const label = Store.materialLabel(m.material);
-            return `
-        <label class="checkbox-label">
-            <input type="checkbox" name="material-filter" value="${val}" ${checked}
-                onchange="onMaterialCheckboxChange(this)">
-            <span>${label}</span>
-        </label>`;
-        }),
-    ];
-    const matOptsEl = document.getElementById("filter-opts-material");
-    if (matOptsEl) renderFilterOptions(matOptsEl, matItems, "material");
-}
+window.onToolFamilyFolderChange = function(folderBox) {
+    document.querySelectorAll(
+        `#catalog-filter-sections input[name="tool-family-filter"][data-folder-id="${CSS.escape(folderBox.dataset.folderId)}"]`
+    ).forEach(cb => { cb.checked = folderBox.checked; });
+    onToolFamilyCheckboxChange(folderBox);
+};
 
 /* ── Attribute filter change → server re-fetch ────────────────────────────── */
 window.onAttributeFilterChange = function(attrName, value) {
@@ -510,6 +541,7 @@ window.onToolFamilyCheckboxChange = function(changedBox) {
 
     if (!activeToolFamilyFilter && allBox) allBox.checked = true;
 
+    syncToolFamilyFolders();
     renderActiveFilterChips();
     loadCatalogProducts();
 };
@@ -556,6 +588,7 @@ window.resetAllCatalogFilters = function() {
     document.querySelectorAll('input[name="material-filter"]').forEach(cb => {
         cb.checked = cb.value === "all";
     });
+    syncToolFamilyFolders();
 
     activeAttributeFilter = {};
     activeToolFamilyFilter = null;
@@ -762,10 +795,7 @@ function initMobileFilterDrawer() {
 
 /* ── Re-render all filters and products on language switch ───────────────── */
 function reRenderCatalogOnLangSwitch() {
-    buildToolFamilyFilters(cachedFamilies);
-    buildMaterialFilters(cachedMaterials);
-    buildAttributeFilters(cachedAttributes);
-    buildBrandFilters(cachedBrands);
+    buildCatalogFilterSections(cachedFilterSections);
     updateViewToggleSlider(catalogViewMode);
     renderActiveFilterChips();
     renderCatalogGrid(pageProducts);
@@ -778,6 +808,7 @@ document.addEventListener("DOMContentLoaded", () => {
     Store.initCartDrawer(() => Store.renderCartDrawer({ loginRedirect: "/catalog" }));
     initViewToggle();
     initMobileFilterDrawer();
+    initFilterSectionEvents();
 
     // Wire local filter inputs
     document.getElementById("catalog-search")?.addEventListener("input", () => {
@@ -791,8 +822,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // Read URL params for initial filters.
     const urlParams = new URLSearchParams(window.location.search);
     const itemGroup    = urlParams.get("item_group");
-    const attrName     = urlParams.get("attribute");
-    const attrValue    = urlParams.get("value");
     const brand        = urlParams.get("brand");
     const toolFamily   = urlParams.get("tool_family");
     const material     = urlParams.get("material");
@@ -817,7 +846,7 @@ document.addEventListener("DOMContentLoaded", () => {
     urlParams.getAll("attribute").forEach((name, i) => {
         if (name && attrValues[i]) activeAttributeFilter[name] = [attrValues[i]];
     });
-    if (brand) activeAttributeFilter["Brand - الماركة"] = [brand];
+    if (brand) activeAttributeFilter[BRAND_ATTRIBUTE] = [brand];
 
     if (toolFamilies)    activeToolFamilyFilter = toolFamilies;
     else if (toolFamily) activeToolFamilyFilter = toolFamily;
@@ -825,35 +854,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (materials)     activeMaterialFilter = materials;
     else if (material) activeMaterialFilter = material;
 
-    // Load sidebar filter panels in parallel
-    Promise.all([
-        Store.call("custom_webshop.api.catalog.get_item_attributes"),
-        Store.call("custom_webshop.api.catalog.get_all_tool_families"),
-        Store.call("custom_webshop.api.catalog.get_all_materials"),
-        Store.call("custom_webshop.api.catalog.get_brands"),
-    ]).then(([attrs, families, mats, brandRows]) => {
-        const initTf  = activeToolFamilyFilter || null;
-        const initMat = activeMaterialFilter   || null;
-        buildToolFamilyFilters(families || [], initTf);
-        buildMaterialFilters(mats || [], initMat);
-        buildAttributeFilters(attrs || []);
-        buildBrandFilters((brandRows || []).map(r => r.brand).filter(Boolean));
-
-        const activeBrandAttr = brand || (attrName === "Brand - الماركة" ? attrValue : null);
-        if (activeBrandAttr) {
-            const safeName = "Brand - الماركة".replace(/\s+/g, "-");
-            const radio = document.querySelector(`input[name="attr-filter-${safeName}"][value="${activeBrandAttr}"]`);
-            if (radio) radio.checked = true;
-            const brandRadio = document.querySelector(`input[name="brand-filter"][value="${activeBrandAttr}"]`);
-            if (brandRadio) brandRadio.checked = true;
-        } else if (attrName && attrValue) {
-            const safeName = attrName.replace(/\s+/g, "-");
-            const radio = document.querySelector(`input[name="attr-filter-${safeName}"][value="${attrValue}"]`);
-            if (radio) radio.checked = true;
-        }
-
-        renderActiveFilterChips();
-    }).catch(() => {});
+    // Sidebar filters: one call returns all sections in the admin-configured
+    // order with labels and folders. Builders pre-check values from the URL.
+    Store.call("custom_webshop.api.catalog_filters.get_catalog_filters")
+        .then(sections => {
+            buildCatalogFilterSections(sections || []);
+            renderActiveFilterChips();
+        })
+        .catch(err => console.error("Catalog filters failed to load:", err));
 
     loadCatalogProducts(queryArgs, pageParam);
 

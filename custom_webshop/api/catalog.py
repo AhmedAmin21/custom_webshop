@@ -14,9 +14,12 @@ from custom_webshop.api.item_parser import (
 
 
 def clear_catalog_caches(doc=None, method=None):
+	from custom_webshop.api.catalog_filters import clear_filter_cache
+
 	frappe.cache().delete_value("custom_webshop:tool_families")
 	frappe.cache().delete_value("custom_webshop:materials")
 	frappe.cache().delete_value("custom_webshop:item_attributes")
+	clear_filter_cache()
 
 
 @frappe.whitelist(allow_guest=True)
@@ -340,17 +343,38 @@ def get_materials():
 
 @frappe.whitelist(allow_guest=True)
 def get_all_tool_families():
-	"""Return the full canonical list of known tool families (static config)."""
-	return [{"tool_family": tf, "description": ""} for tf in ALL_TOOL_FAMILIES]
+	"""
+	Return the full canonical list of known tool families: the static config
+	plus custom tool families added in the admin Catalog Filters tab.
+	"""
+	from custom_webshop.api.catalog_filters import get_custom_values
+
+	result = [{"tool_family": tf, "description": ""} for tf in ALL_TOOL_FAMILIES]
+	known = set(ALL_TOOL_FAMILIES)
+	for custom in get_custom_values("tool_family"):
+		if custom["value"] not in known:
+			known.add(custom["value"])
+			result.append({"tool_family": custom["value"], "description": ""})
+	return result
 
 
 @frappe.whitelist(allow_guest=True)
 def get_all_materials():
-	"""Return the full canonical list of known materials (static config)."""
-	return [
+	"""
+	Return the full canonical list of known materials: the static config plus
+	custom materials added in the admin Catalog Filters tab.
+	"""
+	from custom_webshop.api.catalog_filters import get_custom_values
+
+	result = [
 		{"material": code, "label_en": labels["en"], "label_ar": labels["ar"]}
 		for code, labels in MATERIAL_LABELS.items()
 	]
+	for custom in get_custom_values("material"):
+		if custom["value"] not in MATERIAL_LABELS:
+			label = custom["label"] or custom["value"]
+			result.append({"material": custom["value"], "label_en": label, "label_ar": label})
+	return result
 
 
 @frappe.whitelist(allow_guest=True)
@@ -503,6 +527,38 @@ def _catalog_page(items, page, size, total):
 	}
 
 
+def _expand_brand_values(brand_vals):
+	"""
+	Given a list of brand names or abbreviations (e.g. ['DJ']), find any corresponding
+	attribute_value or abbr from Item Attribute Value so queries match both the abbreviation
+	and the full brand name.
+	"""
+	if not brand_vals:
+		return []
+	placeholders = ", ".join(["%s"] * len(brand_vals))
+	try:
+		rows = frappe.db.sql(
+			f"""
+			SELECT DISTINCT iav.attribute_value, iav.abbr
+			FROM `tabItem Attribute Value` iav
+			WHERE iav.parent LIKE '%%Brand%%'
+			  AND (iav.attribute_value IN ({placeholders}) OR iav.abbr IN ({placeholders}))
+			""",
+			tuple(brand_vals) + tuple(brand_vals),
+			as_dict=True,
+		)
+	except Exception:
+		rows = []
+
+	expanded = set(brand_vals)
+	for r in rows:
+		if r.get("attribute_value"):
+			expanded.add(r["attribute_value"])
+		if r.get("abbr"):
+			expanded.add(r["abbr"])
+	return list(expanded)
+
+
 @frappe.whitelist(allow_guest=True)
 def get_catalog_products(
 	tool_family=None,
@@ -521,7 +577,7 @@ def get_catalog_products(
 	  - Tool Family filter (parsed from item_name via LIKE)
 	  - Material filter (parsed from item_name via LIKE)
 	  - Item Group filter
-	  - ERP Attribute filters
+	  - ERP Attribute filters (with brand abbreviation/full name expansion)
 	  - Brand field filter
 	  - Text search
 	"""
@@ -619,18 +675,47 @@ def get_catalog_products(
 				continue
 			if isinstance(values, str):
 				values = [values]
-			placeholders = ", ".join(["%s"] * len(values))
-			matching = frappe.db.sql(
-				f"""
-				SELECT DISTINCT iva.parent
-				FROM `tabItem Variant Attribute` iva
-				WHERE iva.parent IN ({", ".join(["%s"] * len(item_codes))})
-				  AND iva.attribute = %s
-				  AND iva.attribute_value IN ({placeholders})
-				""",
-				item_codes + [attr_name] + list(values),
-				as_list=True,
+
+			is_brand = (
+				attr_name.lower() == "brand - الماركة".lower()
+				or attr_name.lower() == "brand"
+				or "الماركة" in attr_name
 			)
+
+			if is_brand:
+				expanded_brands = _expand_brand_values(values)
+				brand_placeholders = ", ".join(["%s"] * len(expanded_brands))
+				matching = frappe.db.sql(
+					f"""
+					SELECT DISTINCT wi.item_code
+					FROM `tabWebsite Item` wi
+					INNER JOIN `tabItem` i ON i.name = wi.item_code
+					LEFT JOIN `tabItem Variant Attribute` iva
+						ON iva.parent = wi.item_code
+						AND (iva.attribute = %s OR iva.attribute LIKE '%%Brand%%')
+					WHERE wi.item_code IN ({", ".join(["%s"] * len(item_codes))})
+					  AND (
+						  iva.attribute_value IN ({brand_placeholders})
+						  OR wi.brand IN ({brand_placeholders})
+						  OR i.brand IN ({brand_placeholders})
+					  )
+					""",
+					[attr_name] + item_codes + list(expanded_brands) + list(expanded_brands) + list(expanded_brands),
+					as_list=True,
+				)
+			else:
+				placeholders = ", ".join(["%s"] * len(values))
+				matching = frappe.db.sql(
+					f"""
+					SELECT DISTINCT iva.parent
+					FROM `tabItem Variant Attribute` iva
+					WHERE iva.parent IN ({", ".join(["%s"] * len(item_codes))})
+					  AND iva.attribute = %s
+					  AND iva.attribute_value IN ({placeholders})
+					""",
+					item_codes + [attr_name] + list(values),
+					as_list=True,
+				)
 			matched = {r[0] for r in matching}
 			item_codes = [code for code in item_codes if code in matched]
 			if not item_codes:

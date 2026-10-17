@@ -21,6 +21,7 @@ function initAdminTabs() {
 
             if (tab === "slideshow")   loadAdminSlides();
             if (tab === "toolfamilies") loadAdminToolFamilies();
+            if (tab === "catalogfilters" && window.loadAdminCatalogFilters) window.loadAdminCatalogFilters();
         });
     });
 }

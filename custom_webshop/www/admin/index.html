@@ -91,6 +91,7 @@
                 <ul class="admin-menu">
                     <li><a href="#" class="admin-menu-link active" data-tab="slideshow">Slide Customizer</a></li>
                     <li><a href="#" class="admin-menu-link" data-tab="toolfamilies">Tool Family Display</a></li>
+                    <li><a href="#" class="admin-menu-link" data-tab="catalogfilters">Catalog Filters</a></li>
                 </ul>
             </div>
 
@@ -215,6 +216,30 @@
                     </div>
                 </div>
 
+                <!-- Tab: Catalog Filters Manager -->
+                <div class="admin-tab-content" id="admin-tab-catalogfilters">
+                    <div class="inventory-table-card">
+                        <div class="card-header-flex" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+                            <div>
+                                <h3>Catalog Filters Manager</h3>
+                                <p style="font-size:0.85rem; color:var(--text-muted); margin-top:4px;">
+                                    Enable/disable filters, customize customer-facing labels, add new values to Cutting Tool &amp; Material, and organize tools into folders.
+                                </p>
+                            </div>
+                            <div style="display:flex; gap:10px; align-items:center;">
+                                <button class="btn btn-primary" id="save-catalog-filters-btn" style="padding:9px 22px;">
+                                    <i data-lucide="save" class="btn-icon"></i> Save Filter Settings
+                                </button>
+                                <span id="save-catalog-filters-status" style="font-size:0.85rem; color:var(--text-muted);"></span>
+                            </div>
+                        </div>
+
+                        <div id="admin-catalog-filters-list" style="margin-top:20px;">
+                            <p style="color:var(--text-muted);">Loading catalog filters…</p>
+                        </div>
+                    </div>
+                </div>
+
             </div><!-- /admin-main-content -->
         </div><!-- /admin-dashboard-container -->
 
@@ -299,6 +324,8 @@
     <script src="/assets/custom_webshop/js/store.js?v={{ build_version }}"></script>
     <!-- Admin page controller -->
     <script src="/assets/custom_webshop/js/page-admin.js?v={{ build_version }}"></script>
+    <!-- Catalog filters controller -->
+    <script src="/assets/custom_webshop/js/admin-catalog-filters.js?v={{ build_version }}"></script>
 
 </body>
 </html>

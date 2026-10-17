@@ -178,6 +178,12 @@ doc_events = {
 		"on_update": "custom_webshop.api.catalog.clear_catalog_caches",
 		"on_trash": "custom_webshop.api.catalog.clear_catalog_caches",
 	},
+	"Item Attribute": {
+		# Brand filter values come from Item Attribute Values; the catalog
+		# filter list is cached, so rebuild it when they change.
+		"on_update": "custom_webshop.api.catalog_filters.clear_filter_cache_hook",
+		"on_trash": "custom_webshop.api.catalog_filters.clear_filter_cache_hook",
+	},
 }
 
 scheduler_events = {

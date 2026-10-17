@@ -100,28 +100,9 @@
                         </div>
                     </div>
 
-                    <div id="tool-family-filters-container">
-                        <!-- Populated by page-catalog.js: Tool Family filter card -->
-                    </div>
-
-                    <div id="material-filters-container">
-                        <!-- Populated by page-catalog.js: Material filter card -->
-                    </div>
-
-                    <div class="filter-card" id="filter-card-brand">
-                        <div class="filter-header-row" onclick="toggleSectionCollapse(this)">
-                            <h3 class="filter-title" data-i18n="filter_brand">Brand</h3>
-                            <button type="button" class="filter-section-toggle" aria-label="Toggle Section">−</button>
-                        </div>
-                        <div class="filter-section-body">
-                            <div class="filter-options" id="brand-filter-list">
-                                <p style="color:var(--text-muted);font-size:0.85rem;" data-i18n="loading">Loading...</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="attribute-filters-container">
-                        <!-- Populated by page-catalog.js: one filter-card per attribute -->
+                    <div id="catalog-filter-sections">
+                        <!-- Populated by page-catalog.js from custom_webshop.api.catalog_filters.get_catalog_filters
+                             (Cutting Tool, Material, Brand, ERP attributes — order/visibility set in /admin → Catalog Filters) -->
                     </div>
 
                     <div class="mobile-sidebar-footer">
