@@ -53,10 +53,155 @@ def get_full_product_page_data(item_name):
 	if master.get("image"):
 		item["image"] = master["image"]
 		
+	# 4. Fetch specifications from variant attributes
+	specs = get_item_variant_specifications(item_code)
+
 	return {
 		"item": item,
-		"product_info": info
+		"product_info": info,
+		"specifications": specs
 	}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_item_variant_specifications(item_code, web_item=None):
+	"""
+	Return list of specifications for item_code derived from tabItem Variant Attribute,
+	filtered, ordered, and labeled according to admin configuration.
+	Each entry: {"attribute": "Flute", "label": "Flute", "value": "4", "description": "4"}
+	"""
+	if not item_code:
+		return []
+
+	# 1. Fetch raw variant attributes from DB
+	attrs = frappe.db.sql(
+		"""
+		SELECT 
+			attribute,
+			attribute_value AS value
+		FROM `tabItem Variant Attribute`
+		WHERE parent = %s 
+		  AND attribute_value IS NOT NULL 
+		  AND attribute_value != ''
+		ORDER BY idx ASC, attribute ASC
+		""",
+		(item_code,),
+		as_dict=True,
+	)
+
+	if not attrs:
+		variant_of = frappe.db.get_value("Item", item_code, "variant_of")
+		if variant_of:
+			attrs = frappe.db.sql(
+				"""
+				SELECT 
+					attribute,
+					attribute_value AS value
+				FROM `tabItem Variant Attribute`
+				WHERE parent = %s 
+				  AND attribute_value IS NOT NULL 
+				  AND attribute_value != ''
+				ORDER BY idx ASC, attribute ASC
+				""",
+				(variant_of,),
+				as_dict=True,
+			)
+
+	raw_map = {}
+	for a in attrs:
+		attr_name = (a.get("attribute") or "").strip()
+		val = (a.get("value") or "").strip()
+		if attr_name and val and attr_name not in raw_map:
+			raw_map[attr_name] = val
+
+	# 2. Check admin specifications configuration
+	raw_config = _read_display_product_specs_config()
+	specs = []
+	seen = set()
+
+	config_list = None
+	if raw_config:
+		try:
+			parsed = json.loads(raw_config)
+			if isinstance(parsed, list):
+				config_list = parsed
+		except Exception:
+			config_list = None
+
+	if config_list is not None:
+		cfg_lookup = {}
+		order_keys = []
+		for item in config_list:
+			if isinstance(item, dict) and "attribute" in item:
+				name = str(item["attribute"]).strip()
+				cfg_lookup[name.lower()] = {
+					"enabled": bool(item.get("enabled", True)),
+					"label": str(item.get("label", "") or "").strip(),
+					"original_name": name,
+				}
+				order_keys.append(name.lower())
+			elif isinstance(item, str):
+				name = item.strip()
+				cfg_lookup[name.lower()] = {"enabled": True, "label": "", "original_name": name}
+				order_keys.append(name.lower())
+
+		# Process configured attributes in saved order
+		for k in order_keys:
+			cfg = cfg_lookup[k]
+			if not cfg["enabled"]:
+				continue
+			matching_raw_key = next((rk for rk in raw_map if rk.lower() == k), None)
+			if matching_raw_key:
+				val = raw_map[matching_raw_key]
+				disp_label = cfg["label"] or matching_raw_key
+				specs.append({
+					"attribute": matching_raw_key,
+					"label": disp_label,
+					"value": val,
+					"description": val
+				})
+				seen.add(matching_raw_key.lower())
+
+		# Any remaining raw attributes not explicitly configured: include at end if not disabled
+		for rk, val in raw_map.items():
+			if rk.lower() not in seen:
+				cfg = cfg_lookup.get(rk.lower())
+				if cfg and not cfg["enabled"]:
+					continue
+				disp_label = (cfg and cfg["label"]) or rk
+				specs.append({
+					"attribute": rk,
+					"label": disp_label,
+					"value": val,
+					"description": val
+				})
+				seen.add(rk.lower())
+	else:
+		# No config saved yet: default order from DB
+		for rk, val in raw_map.items():
+			specs.append({
+				"attribute": rk,
+				"label": rk,
+				"value": val,
+				"description": val
+			})
+			seen.add(rk.lower())
+
+	# 3. Merge website_specifications if provided
+	if web_item:
+		for row in web_item.get("website_specifications", []):
+			lbl = (row.label or "").strip()
+			desc = (row.description or "").strip()
+			if lbl and desc and lbl.lower() not in seen:
+				seen.add(lbl.lower())
+				specs.append({
+					"attribute": lbl,
+					"label": lbl,
+					"value": desc,
+					"description": desc
+				})
+
+	return specs
 
 
 @frappe.whitelist(allow_guest=True)
@@ -240,6 +385,8 @@ def save_display_attributes(attribute_names):
 # ============================================================================
 
 _TF_SINGLES_FIELD = "custom_display_tool_families"
+_BRAND_SINGLES_FIELD = "custom_display_brands"
+_SPECS_SINGLES_FIELD = "custom_display_product_specs"
 
 
 def _read_display_tool_family_config():
@@ -268,6 +415,66 @@ def _write_display_tool_family_config(value_json):
 		frappe.db.sql(
 			"INSERT INTO `tabSingles` (`doctype`, `field`, `value`) VALUES (%s, %s, %s)",
 			(_SINGLES_DOCTYPE, _TF_SINGLES_FIELD, value_json),
+		)
+	frappe.db.commit()
+
+
+def _read_display_brands_config():
+	"""Read saved brand display order from Singles, returns None if absent."""
+	rows = frappe.db.sql(
+		"SELECT `value` FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+		(_SINGLES_DOCTYPE, _BRAND_SINGLES_FIELD),
+	)
+	if rows and rows[0][0]:
+		return rows[0][0]
+	return None
+
+
+def _write_display_brands_config(value_json):
+	"""Upsert the brand display config directly into the Singles table."""
+	existing = frappe.db.sql(
+		"SELECT `value` FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+		(_SINGLES_DOCTYPE, _BRAND_SINGLES_FIELD),
+	)
+	if existing:
+		frappe.db.sql(
+			"UPDATE `tabSingles` SET `value`=%s WHERE `doctype`=%s AND `field`=%s",
+			(value_json, _SINGLES_DOCTYPE, _BRAND_SINGLES_FIELD),
+		)
+	else:
+		frappe.db.sql(
+			"INSERT INTO `tabSingles` (`doctype`, `field`, `value`) VALUES (%s, %s, %s)",
+			(_SINGLES_DOCTYPE, _BRAND_SINGLES_FIELD, value_json),
+		)
+	frappe.db.commit()
+
+
+def _read_display_product_specs_config():
+	"""Read saved product specs display config from Singles, returns None if absent."""
+	rows = frappe.db.sql(
+		"SELECT `value` FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+		(_SINGLES_DOCTYPE, _SPECS_SINGLES_FIELD),
+	)
+	if rows and rows[0][0]:
+		return rows[0][0]
+	return None
+
+
+def _write_display_product_specs_config(value_json):
+	"""Upsert the product specs display config directly into the Singles table."""
+	existing = frappe.db.sql(
+		"SELECT `value` FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+		(_SINGLES_DOCTYPE, _SPECS_SINGLES_FIELD),
+	)
+	if existing:
+		frappe.db.sql(
+			"UPDATE `tabSingles` SET `value`=%s WHERE `doctype`=%s AND `field`=%s",
+			(value_json, _SINGLES_DOCTYPE, _SPECS_SINGLES_FIELD),
+		)
+	else:
+		frappe.db.sql(
+			"INSERT INTO `tabSingles` (`doctype`, `field`, `value`) VALUES (%s, %s, %s)",
+			(_SINGLES_DOCTYPE, _SPECS_SINGLES_FIELD, value_json),
 		)
 	frappe.db.commit()
 
@@ -443,6 +650,226 @@ def save_display_tool_families(tool_family_names):
 			})
 
 	_write_display_tool_family_config(json.dumps(cleaned))
+	return {"success": True}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_all_brands():
+	"""
+	Return the full list of all known brands: existing Item Attribute values
+	plus any custom brands configured in catalog filters.
+	Each entry: {"brand": "...", "description": "", "abbr": "...", "attribute": "..."}
+	"""
+	from custom_webshop.api.catalog_filters import get_custom_values
+
+	raw_brands = get_brands() or []
+	seen = set()
+	result = []
+	for b in raw_brands:
+		name = b.get("brand")
+		if name and name not in seen:
+			seen.add(name)
+			result.append({
+				"brand": name,
+				"description": "",
+				"abbr": b.get("abbr", ""),
+				"attribute": b.get("attribute", "Brand - الماركة"),
+			})
+
+	for custom in get_custom_values("brand"):
+		val = custom.get("value")
+		if val and val not in seen:
+			seen.add(val)
+			result.append({
+				"brand": val,
+				"description": "",
+				"abbr": val,
+				"attribute": "Brand - الماركة",
+			})
+
+	return result
+
+
+@frappe.whitelist(allow_guest=True)
+def get_display_brands():
+	"""
+	Return brands for the home page marquee, filtered and ordered by the admin config stored in Singles.
+	Falls back to all brands when no config is set.
+	"""
+	all_brands = get_all_brands()
+
+	raw = _read_display_brands_config()
+	if raw is None:
+		return all_brands
+	try:
+		selected = json.loads(raw)
+		if not isinstance(selected, list):
+			return all_brands
+	except Exception:
+		return all_brands
+
+	brand_map = {b["brand"]: b for b in all_brands}
+	result = []
+	for item in selected:
+		if isinstance(item, str):
+			brand_name = item
+			desc = ""
+		elif isinstance(item, dict):
+			brand_name = item.get("brand")
+			desc = item.get("description", "") or ""
+		else:
+			continue
+		if brand_name in brand_map:
+			entry = dict(brand_map[brand_name])
+			entry["description"] = desc
+			result.append(entry)
+	return result
+
+
+@frappe.whitelist()
+def save_display_brands(brand_names):
+	"""
+	Persist the ordered list of enabled brand names and optional descriptions.
+	Requires System Manager or Website Manager role.
+	brand_names: JSON list of brand names (strings) or dicts with {brand, description}.
+	"""
+	frappe.only_for(["System Manager", "Website Manager"])
+
+	if isinstance(brand_names, str):
+		brand_names = json.loads(brand_names)
+
+	if not isinstance(brand_names, list):
+		frappe.throw("brand_names must be a list")
+
+	cleaned = []
+	for item in brand_names:
+		if isinstance(item, str):
+			cleaned.append({"brand": item, "description": ""})
+		elif isinstance(item, dict) and "brand" in item:
+			cleaned.append({
+				"brand": str(item["brand"]),
+				"description": str(item.get("description", "") or "")
+			})
+
+	_write_display_brands_config(json.dumps(cleaned))
+	return {"success": True}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_all_specification_attributes():
+	"""
+	Return all known item attributes that can appear in product specifications.
+	Returns list of dicts: [{"attribute": "Flute", "label": "Flute"}, ...]
+	"""
+	attr_names = frappe.db.sql(
+		"""
+		SELECT name FROM `tabItem Attribute`
+		UNION
+		SELECT DISTINCT attribute as name FROM `tabItem Variant Attribute` WHERE attribute IS NOT NULL AND attribute != ''
+		ORDER BY name ASC
+		""",
+		as_dict=True,
+	)
+	result = []
+	seen = set()
+	for row in attr_names:
+		name = row.get("name")
+		if name and name not in seen:
+			seen.add(name)
+			result.append({"attribute": name, "label": name})
+	return result
+
+
+@frappe.whitelist(allow_guest=True)
+def get_display_product_specs_config():
+	"""
+	Return the saved specifications config: ordered list of dicts:
+	[{"attribute": "Flute", "enabled": True, "label": "Flutes"}, ...]
+	If no config has been saved yet, returns all attributes enabled by default.
+	"""
+	all_attrs = get_all_specification_attributes()
+	raw = _read_display_product_specs_config()
+	if not raw:
+		return [{"attribute": a["attribute"], "enabled": True, "label": a["label"]} for a in all_attrs]
+
+	try:
+		saved = json.loads(raw)
+		if not isinstance(saved, list):
+			return [{"attribute": a["attribute"], "enabled": True, "label": a["label"]} for a in all_attrs]
+	except Exception:
+		return [{"attribute": a["attribute"], "enabled": True, "label": a["label"]} for a in all_attrs]
+
+	saved_map = {}
+	for s in saved:
+		if isinstance(s, dict) and "attribute" in s:
+			saved_map[s["attribute"]] = {
+				"enabled": bool(s.get("enabled", True)),
+				"label": (s.get("label") or "").strip()
+			}
+		elif isinstance(s, str):
+			saved_map[s] = {"enabled": True, "label": ""}
+
+	all_map = {a["attribute"]: a for a in all_attrs}
+	result = []
+	seen = set()
+
+	# 1. Configured ones in saved order
+	for s in saved:
+		name = s.get("attribute") if isinstance(s, dict) else s
+		if name and name in all_map and name not in seen:
+			seen.add(name)
+			cfg = saved_map.get(name, {})
+			result.append({
+				"attribute": name,
+				"enabled": cfg.get("enabled", True),
+				"label": cfg.get("label") or name,
+			})
+
+	# 2. Any newly discovered attributes not in saved config (enabled by default)
+	for a in all_attrs:
+		name = a["attribute"]
+		if name not in seen:
+			seen.add(name)
+			result.append({
+				"attribute": name,
+				"enabled": True,
+				"label": name,
+			})
+
+	return result
+
+
+@frappe.whitelist()
+def save_display_product_specs_config(config):
+	"""
+	Persist the ordered list of enabled specification attributes and custom labels.
+	Requires System Manager or Website Manager role.
+	config: JSON list of dicts: [{"attribute": "Flute", "enabled": true, "label": "Number of Flutes"}, ...]
+	"""
+	frappe.only_for(["System Manager", "Website Manager"])
+
+	if isinstance(config, str):
+		config = json.loads(config)
+
+	if not isinstance(config, list):
+		frappe.throw("config must be a list")
+
+	cleaned = []
+	for item in config:
+		if isinstance(item, dict) and "attribute" in item:
+			cleaned.append({
+				"attribute": str(item["attribute"]),
+				"enabled": bool(item.get("enabled", True)),
+				"label": str(item.get("label", "") or "").strip()
+			})
+		elif isinstance(item, str):
+			cleaned.append({
+				"attribute": str(item),
+				"enabled": True,
+				"label": ""
+			})
+
+	_write_display_product_specs_config(json.dumps(cleaned))
 	return {"success": True}
 
 

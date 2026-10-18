@@ -91,6 +91,8 @@
                 <ul class="admin-menu">
                     <li><a href="#" class="admin-menu-link active" data-tab="slideshow">Slide Customizer</a></li>
                     <li><a href="#" class="admin-menu-link" data-tab="toolfamilies">Tool Family Display</a></li>
+                    <li><a href="#" class="admin-menu-link" data-tab="brands">Brand Display</a></li>
+                    <li><a href="#" class="admin-menu-link" data-tab="productspecs">Product Specifications</a></li>
                     <li><a href="#" class="admin-menu-link" data-tab="catalogfilters">Catalog Filters</a></li>
                 </ul>
             </div>
@@ -212,6 +214,48 @@
                                 <i data-lucide="save" class="btn-icon"></i> Save Display Order
                             </button>
                             <span id="save-tool-families-status" style="font-size:0.85rem;color:var(--text-muted);"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Brand Display Manager -->
+                <div class="admin-tab-content" id="admin-tab-brands">
+                    <div class="inventory-table-card">
+                        <div class="card-header-flex">
+                            <h3>Home Page Brand Marquee</h3>
+                            <p style="font-size:0.85rem; color:var(--text-muted); width:100%;">Select which brands appear in the home page marquee and set their display order. Unchecked brands are hidden from the marquee.</p>
+                        </div>
+
+                        <div id="admin-brands-list" style="margin:16px 0;">
+                            <p style="color:var(--text-muted);">Loading brands…</p>
+                        </div>
+
+                        <div style="display:flex;gap:12px;align-items:center;margin-top:16px;padding-top:16px;border-top:1px dashed var(--border-subtle);">
+                            <button class="btn btn-primary" id="save-brands-btn" style="padding:10px 24px;">
+                                <i data-lucide="save" class="btn-icon"></i> Save Display Order
+                            </button>
+                            <span id="save-brands-status" style="font-size:0.85rem;color:var(--text-muted);"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab: Product Specifications Display Manager -->
+                <div class="admin-tab-content" id="admin-tab-productspecs">
+                    <div class="inventory-table-card">
+                        <div class="card-header-flex">
+                            <h3>Product Specifications Display Manager</h3>
+                            <p style="font-size:0.85rem; color:var(--text-muted); width:100%;">Select which variant attributes appear in the specifications section on product pages, customize their customer-facing labels, and adjust their display order.</p>
+                        </div>
+
+                        <div id="admin-product-specs-list" style="margin:16px 0;">
+                            <p style="color:var(--text-muted);">Loading specification attributes…</p>
+                        </div>
+
+                        <div style="display:flex;gap:12px;align-items:center;margin-top:16px;padding-top:16px;border-top:1px dashed var(--border-subtle);">
+                            <button class="btn btn-primary" id="save-product-specs-btn" style="padding:10px 24px;">
+                                <i data-lucide="save" class="btn-icon"></i> Save Specification Settings
+                            </button>
+                            <span id="save-product-specs-status" style="font-size:0.85rem;color:var(--text-muted);"></span>
                         </div>
                     </div>
                 </div>

@@ -226,3 +226,207 @@ class TestCatalogFilters(FrappeTestCase):
         self.assertIn("DJ", expanded)
 
 
+class TestBrandDisplay(FrappeTestCase):
+    def setUp(self):
+        super().setUp()
+        self._orig_config = catalog._read_display_brands_config()
+        frappe.set_user("Administrator")
+
+    def tearDown(self):
+        if self._orig_config is not None:
+            catalog._write_display_brands_config(self._orig_config)
+        else:
+            frappe.db.sql(
+                "DELETE FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+                (catalog._SINGLES_DOCTYPE, catalog._BRAND_SINGLES_FIELD),
+            )
+            frappe.db.commit()
+        super().tearDown()
+
+    def test_get_all_brands(self):
+        """get_all_brands returns a list of dictionaries with brand keys."""
+        brands = catalog.get_all_brands()
+        self.assertIsInstance(brands, list)
+        if brands:
+            self.assertIn("brand", brands[0])
+            self.assertIn("description", brands[0])
+
+    def test_get_display_brands_default_fallback(self):
+        """When no config is saved, get_display_brands returns all brands."""
+        frappe.db.sql(
+            "DELETE FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+            (catalog._SINGLES_DOCTYPE, catalog._BRAND_SINGLES_FIELD),
+        )
+        frappe.db.commit()
+
+        display = catalog.get_display_brands()
+        all_brands = catalog.get_all_brands()
+        self.assertEqual(len(display), len(all_brands))
+        if all_brands:
+            self.assertEqual(display[0]["brand"], all_brands[0]["brand"])
+
+    def test_save_and_get_display_brands(self):
+        """Persisted custom brand order and descriptions are properly applied."""
+        all_brands = catalog.get_all_brands()
+        if len(all_brands) < 2:
+            self.skipTest("Need at least 2 brands to test reordering")
+
+        brand_a = all_brands[0]["brand"]
+        brand_b = all_brands[1]["brand"]
+
+        # Reverse the order and add custom description
+        payload = [
+            {"brand": brand_b, "description": "Top Quality Manufacturer"},
+            {"brand": brand_a, "description": "Authorized Dealer"},
+        ]
+        res = catalog.save_display_brands(payload)
+        self.assertTrue(res.get("success"))
+
+        display = catalog.get_display_brands()
+        self.assertEqual(len(display), 2)
+        self.assertEqual(display[0]["brand"], brand_b)
+        self.assertEqual(display[0]["description"], "Top Quality Manufacturer")
+        self.assertEqual(display[1]["brand"], brand_a)
+        self.assertEqual(display[1]["description"], "Authorized Dealer")
+
+    def test_save_display_brands_role_permission(self):
+        """Non-manager users cannot save brand display config."""
+        frappe.set_user("Guest")
+        frappe.flags.in_test = False
+        try:
+            with self.assertRaises(frappe.PermissionError):
+                catalog.save_display_brands([{"brand": "Test"}])
+        finally:
+            frappe.flags.in_test = True
+
+
+class TestProductVariantSpecifications(FrappeTestCase):
+    def test_get_item_variant_specifications_empty(self):
+        """Empty or non-existent item code returns empty list."""
+        self.assertEqual(catalog.get_item_variant_specifications(""), [])
+        self.assertEqual(catalog.get_item_variant_specifications(None), [])
+        self.assertEqual(catalog.get_item_variant_specifications("NON_EXISTENT_XYZ_123"), [])
+
+    def test_get_item_variant_specifications_live_item(self):
+        """Items with Item Variant Attributes return structured specifications."""
+        # Check an item known to have attributes from our database inspection (e.g., HELLO-BLU-S or CW-FEM4-2)
+        specs = catalog.get_item_variant_specifications("HELLO-BLU-S")
+        if specs:
+            labels = [s["label"] for s in specs]
+            self.assertTrue("Size" in labels or "Colour" in labels)
+            for s in specs:
+                self.assertIn("label", s)
+                self.assertIn("value", s)
+                self.assertIn("description", s)
+                self.assertTrue(bool(s["value"]))
+
+    def test_get_item_variant_specifications_merges_website_specs(self):
+        """Website specifications are merged if not duplicate of variant attribute."""
+        class MockWebItem:
+            def get(self, key, default=None):
+                if key == "website_specifications":
+                    class Row:
+                        label = "Custom Coating"
+                        description = "AlTiN Nano"
+                    return [Row()]
+                return default or []
+
+        specs = catalog.get_item_variant_specifications("HELLO-BLU-S", web_item=MockWebItem())
+        labels = [s["label"] for s in specs]
+        self.assertIn("Custom Coating", labels)
+        coating_spec = next(s for s in specs if s["label"] == "Custom Coating")
+        self.assertEqual(coating_spec["value"], "AlTiN Nano")
+
+    def _ensure_test_spec_item(self, item_code, attr_dict):
+        if not frappe.db.exists("Item", item_code):
+            item = frappe.get_doc({
+                "doctype": "Item",
+                "item_code": item_code,
+                "item_name": item_code,
+                "item_group": "Products",
+                "stock_uom": "Nos",
+                "is_stock_item": 0,
+                "attributes": [{"attribute": k, "attribute_value": str(v)} for k, v in attr_dict.items()]
+            })
+            item.insert(ignore_permissions=True)
+        else:
+            item = frappe.get_doc("Item", item_code)
+            item.set("attributes", [{"attribute": k, "attribute_value": str(v)} for k, v in attr_dict.items()])
+            item.save(ignore_permissions=True)
+        frappe.db.commit()
+
+    def test_display_cases_for_test_items(self):
+        """Verify the 3 test items created for UI display testing have 4, 8, and 12 specifications."""
+        self._ensure_test_spec_item("TEST-SPEC-4ATTR", {
+            "Brand - الماركة": "DJon", "Flute": "4", "Material": "Carbide", "Size": "Standard"
+        })
+        self._ensure_test_spec_item("TEST-SPEC-8ATTR", {
+            "Brand - الماركة": "DJon", "Flute": "4", "Diameter": "6.0mm", "Shank Diameter": "6.0mm",
+            "Overall Length": "50mm", "Cut Length": "15mm", "Helix Angle": "35°", "Material": "Solid Carbide"
+        })
+        self._ensure_test_spec_item("TEST-SPEC-12ATTR", {
+            "Brand - الماركة": "ZJang", "Flute": "4", "Diameter": "12.0mm", "Shank Diameter": "12.0mm",
+            "Overall Length": "75mm", "Cut Length": "30mm", "Helix Angle": "45°", "Material": "Ultra-Fine Carbide",
+            "Coating": "AlTiN Nano-Composite", "Hardness": "HRC 65", "Corner Chamfer": "0.5mm x 45°", "Coolant": "Through-Tool Coolant"
+        })
+
+        specs_4 = catalog.get_item_variant_specifications("TEST-SPEC-4ATTR")
+        self.assertEqual(len(specs_4), 4)
+
+        specs_8 = catalog.get_item_variant_specifications("TEST-SPEC-8ATTR")
+        self.assertEqual(len(specs_8), 8)
+
+        specs_12 = catalog.get_item_variant_specifications("TEST-SPEC-12ATTR")
+        self.assertEqual(len(specs_12), 12)
+
+    def test_get_all_specification_attributes(self):
+        """get_all_specification_attributes returns all discovered attributes."""
+        attrs = catalog.get_all_specification_attributes()
+        self.assertIsInstance(attrs, list)
+        self.assertTrue(len(attrs) > 0)
+        self.assertIn("attribute", attrs[0])
+        self.assertIn("label", attrs[0])
+
+    def test_save_and_apply_product_specs_config(self):
+        """Admin config for product specs properly controls ordering, filtering, and custom labels."""
+        orig_config = catalog._read_display_product_specs_config()
+        frappe.set_user("Administrator")
+        try:
+            # Configure Brand first with custom label, and disable Flute
+            payload = [
+                {"attribute": "Brand - الماركة", "enabled": True, "label": "Manufacturer"},
+                {"attribute": "Material", "enabled": True, "label": "Blade Material"},
+                {"attribute": "Flute", "enabled": False, "label": "Flutes"},
+            ]
+            catalog.save_display_product_specs_config(payload)
+
+            specs = catalog.get_item_variant_specifications("TEST-SPEC-4ATTR")
+            labels = [s["label"] for s in specs]
+            attributes = [s["attribute"] for s in specs]
+
+            # Flute must be disabled
+            self.assertNotIn("Flute", attributes)
+            self.assertNotIn("Flutes", labels)
+
+            # Brand must be first with custom label
+            self.assertEqual(specs[0]["attribute"], "Brand - الماركة")
+            self.assertEqual(specs[0]["label"], "Manufacturer")
+
+            # Material must have custom label
+            mat_spec = next(s for s in specs if s["attribute"] == "Material")
+            self.assertEqual(mat_spec["label"], "Blade Material")
+        finally:
+            if orig_config:
+                catalog._write_display_product_specs_config(orig_config)
+            else:
+                frappe.db.sql(
+                    "DELETE FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+                    (catalog._SINGLES_DOCTYPE, catalog._SPECS_SINGLES_FIELD),
+                )
+                frappe.db.commit()
+
+
+
+
+
+

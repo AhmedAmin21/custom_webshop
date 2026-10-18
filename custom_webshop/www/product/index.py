@@ -93,10 +93,8 @@ def _build_product_bootstrap(doc):
 	item_image = item_master.get("image") or ""
 	item_description = item_master.get("description") or ""
 
-	specifications = [
-		{"label": row.label, "description": row.description}
-		for row in web_item.get("website_specifications", [])
-	]
+	from custom_webshop.api.catalog import get_item_variant_specifications
+	specifications = get_item_variant_specifications(web_item.item_code, web_item)
 
 	slides = []
 	if item_image:

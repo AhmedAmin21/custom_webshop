@@ -1905,6 +1905,105 @@ body.rtl .specs-table td.spec-name {
     text-align: right;
 }
 
+/* ── High-Density Product Specification Matrix ──────────────────────────── */
+.specs-section {
+    margin-bottom: 24px;
+}
+
+.specs-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.specs-section-title {
+    font-family: var(--font-heading);
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.specs-badge-count {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: var(--bg-subtle, rgba(255, 255, 255, 0.06));
+    color: var(--primary-blue);
+    border: 1px solid var(--border-subtle);
+}
+
+.specs-matrix-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+@media (max-width: 480px) {
+    .specs-matrix-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.spec-matrix-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    background: var(--bg-card, #fff);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    gap: 10px;
+    min-height: 36px;
+    box-sizing: border-box;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.spec-matrix-cell:hover {
+    border-color: rgba(37, 99, 235, 0.35);
+    background: var(--bg-subtle, rgba(255, 255, 255, 0.02));
+}
+
+.spec-matrix-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: capitalize;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+    max-width: 55%;
+}
+
+.spec-matrix-value {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-main);
+    font-family: var(--font-mono, 'JetBrains Mono', monospace);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: ltr;
+}
+
+body.rtl .spec-matrix-label {
+    text-align: right;
+}
+
+body.rtl .spec-matrix-value {
+    text-align: left;
+    direction: ltr;
+}
+
 .detail-actions {
     display: flex;
     gap: 16px;

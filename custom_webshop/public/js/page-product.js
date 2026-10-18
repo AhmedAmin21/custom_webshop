@@ -66,9 +66,12 @@ function loadProductDetail(itemName) {
             }
             const item = data.item;
             const info = data.product_info;
+            const specs = (data.specifications && data.specifications.length)
+                ? data.specifications
+                : (bootstrap.specifications || []);
             currentItemCode = item.item_code || item.name;
             
-            renderDetailView(item, info, bootstrap);
+            renderDetailView(item, info, bootstrap, specs);
         })
         .catch(err => {
             container.innerHTML = `<div style="text-align:center;padding:80px;color:var(--text-muted);">${Store.t("error_generic")}</div>`;
@@ -77,7 +80,7 @@ function loadProductDetail(itemName) {
 }
 
 /* ── Render detail layout ────────────────────────────────────────────────── */
-function renderDetailView(item, productInfoData, bootstrap) {
+function renderDetailView(item, productInfoData, bootstrap, specifications) {
     const container = document.getElementById("product-detail-container");
     if (!container) return;
 
@@ -128,17 +131,51 @@ function renderDetailView(item, productInfoData, bootstrap) {
            </button>`
         : "";
 
-    const specs = bootstrap.specifications || [];
-    const specsRows = specs.map(spec => `
-        <tr><td class="spec-name">${escapeHtml(stripHtml(spec.label))}</td><td class="spec-val">${escapeHtml(stripHtml(spec.description))}</td></tr>
-    `).join("");
+    const specs = (specifications && specifications.length)
+        ? specifications
+        : (bootstrap.specifications || []);
 
-    const specsSectionHTML = specs.length > 0 ? `
-        <h3 class="specs-table-title">Product Specifications</h3>
-        <table class="specs-table">
-            <tbody>${specsRows}</tbody>
-        </table>
-    ` : "";
+    const formatSpecLabel = raw => {
+        const lower = (raw || "").toLowerCase();
+        if (lower.includes("brand") || (raw || "").includes("الماركة")) {
+            return Store.t("filter_brand") || "Brand";
+        }
+        if (lower === "material" || lower.includes("خامة") || lower.includes("مادة")) {
+            return Store.t("filter_material") || "Material";
+        }
+        return stripHtml(raw);
+    };
+
+    const renderSpecCell = s => {
+        const lbl = escapeHtml(formatSpecLabel(s.label));
+        const val = escapeHtml(stripHtml(s.value || s.description || ""));
+        return `
+            <div class="spec-matrix-cell" title="${lbl}: ${val}">
+                <span class="spec-matrix-label">${lbl}</span>
+                <span class="spec-matrix-value">${val}</span>
+            </div>
+        `;
+    };
+
+    let specsSectionHTML = "";
+    if (specs.length > 0) {
+        const cellsHTML = specs.map(renderSpecCell).join("");
+
+        specsSectionHTML = `
+            <div class="specs-section">
+                <div class="specs-section-header">
+                    <h3 class="specs-section-title">
+                        <i data-lucide="cpu" style="width:16px;height:16px;color:var(--primary-blue);"></i>
+                        ${Store.t("product_specifications")}
+                    </h3>
+                    <span class="specs-badge-count">${specs.length}</span>
+                </div>
+                <div class="specs-matrix-grid">
+                    ${cellsHTML}
+                </div>
+            </div>
+        `;
+    }
 
     const thumbsHTML = uniqueImages.map((src, i) => `
         <div class="gallery-thumb ${i === 0 ? "active" : ""}" data-src="${encodeURI(src)}" onclick="updateMainDetailImage(this.dataset.src, this)">

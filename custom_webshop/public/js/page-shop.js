@@ -298,25 +298,34 @@ window.addToCartItem = function(itemCode) {
 
 /* Load brands from dedicated API and render brand marquee cards */
 function loadBrands() {
-    Store.call("custom_webshop.api.catalog.get_brands")
+    Store.call("custom_webshop.api.catalog.get_display_brands")
         .then(brands => {
             const brandGrid = document.getElementById("home-brand-grid");
+            const container = document.getElementById("home-brand-marquee-container");
+            const section = container ? container.closest(".section-container") : null;
             if (!brandGrid) return;
             if (!brands || !brands.length) {
-                brandGrid.innerHTML = `<p style="color:var(--text-muted);padding:16px;">${Store.lang === 'ar' ? 'لا توجد علامات تجارية حالياً' : 'No brands found.'}</p>`;
+                if (section) {
+                    section.style.display = "none";
+                } else {
+                    brandGrid.innerHTML = `<p style="color:var(--text-muted);padding:16px;">${Store.lang === 'ar' ? 'لا توجد علامات تجارية حالياً' : 'No brands found.'}</p>`;
+                }
                 return;
             }
+            if (section) section.style.display = "";
+
             // Repeat brand list for smooth infinite marquee looping
             const displayBrands = brands.length > 2 ? [...brands, ...brands, ...brands] : brands;
             brandGrid.innerHTML = displayBrands.map(b => {
                 const brandName = b.brand || b.attribute_value || "";
                 const attrName = b.attribute || "Brand - الماركة";
                 const targetUrl = `/catalog?attribute=${encodeURIComponent(attrName)}&value=${encodeURIComponent(brandName)}`;
+                const subtitle = b.description ? Store.escapeHtml(b.description) : Store.t("certified_partner");
                 return `
                 <div class="brand-card" onclick="window.location.href='${targetUrl}'">
                     <div class="brand-badge-icon"><i data-lucide="shield-check"></i></div>
                     <div class="brand-logo-text">${Store.escapeHtml(brandName)}</div>
-                    <div class="brand-logo-sub">${Store.t("certified_partner")}</div>
+                    <div class="brand-logo-sub">${subtitle}</div>
                 </div>`;
             }).join("");
             if (window.lucide) lucide.createIcons({ nodes: [brandGrid] });

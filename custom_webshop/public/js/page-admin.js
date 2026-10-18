@@ -19,8 +19,10 @@ function initAdminTabs() {
             const panel = document.getElementById(`admin-tab-${tab}`);
             if (panel) panel.classList.add("active");
 
-            if (tab === "slideshow")   loadAdminSlides();
+            if (tab === "slideshow")    loadAdminSlides();
             if (tab === "toolfamilies") loadAdminToolFamilies();
+            if (tab === "brands")       loadAdminBrands();
+            if (tab === "productspecs") loadAdminProductSpecs();
             if (tab === "catalogfilters" && window.loadAdminCatalogFilters) window.loadAdminCatalogFilters();
         });
     });
@@ -625,6 +627,246 @@ function initToolFamilyTab() {
     });
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   BRAND DISPLAY MANAGER
+   ══════════════════════════════════════════════════════════════════════════ */
+
+let adminBrandList = [];
+
+function renderAdminBrandList() {
+    const container = document.getElementById("admin-brands-list");
+    if (!container) return;
+
+    if (!adminBrandList.length) {
+        container.innerHTML = `<p style="color:var(--text-muted);">No brands found in your product catalog.</p>`;
+        return;
+    }
+
+    container.innerHTML = adminBrandList.map((row, idx) => `
+        <div class="admin-attr-row" data-idx="${idx}" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:10px;background:var(--bg-card,#fff);">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0;">
+                    <input type="checkbox" class="brand-enabled-cb" data-idx="${idx}" ${row.enabled ? "checked" : ""} style="width:16px;height:16px;accent-color:var(--primary-blue);">
+                    <span style="font-weight:600;font-size:0.95rem;">${Store.escapeHtml(row.brand)}</span>
+                </label>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                    <button class="btn btn-secondary btn-sm brand-move-btn" data-idx="${idx}" data-dir="up" title="Move Up" ${idx === 0 ? "disabled" : ""}>
+                        <i data-lucide="arrow-up" style="width:14px;height:14px;pointer-events:none;"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-sm brand-move-btn" data-idx="${idx}" data-dir="down" title="Move Down" ${idx === adminBrandList.length - 1 ? "disabled" : ""}>
+                        <i data-lucide="arrow-down" style="width:14px;height:14px;pointer-events:none;"></i>
+                    </button>
+                </div>
+            </div>
+            <div style="padding-left:24px;">
+                <input type="text" class="form-input brand-desc-input" data-idx="${idx}" placeholder="Subtitle / description for ${Store.escapeHtml(row.brand)} (displayed on home page marquee card)..." value="${Store.escapeHtml(row.description || '')}" style="width:100%;font-size:0.875rem;padding:7px 10px;border-radius:6px;border:1px solid var(--border-subtle);background:var(--bg-input,#fff);">
+            </div>
+        </div>`).join("");
+
+    if (window.lucide) lucide.createIcons({ nodes: [container] });
+
+    container.querySelectorAll(".brand-enabled-cb").forEach(cb => {
+        cb.addEventListener("change", () => {
+            adminBrandList[parseInt(cb.dataset.idx, 10)].enabled = cb.checked;
+        });
+    });
+
+    container.querySelectorAll(".brand-desc-input").forEach(input => {
+        input.addEventListener("input", () => {
+            const i = parseInt(input.dataset.idx, 10);
+            if (adminBrandList[i]) {
+                adminBrandList[i].description = input.value;
+            }
+        });
+    });
+
+    container.querySelectorAll(".brand-move-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const i = parseInt(btn.dataset.idx, 10);
+            const newIdx = btn.dataset.dir === "up" ? i - 1 : i + 1;
+            if (newIdx < 0 || newIdx >= adminBrandList.length) return;
+            [adminBrandList[i], adminBrandList[newIdx]] = [adminBrandList[newIdx], adminBrandList[i]];
+            renderAdminBrandList();
+        });
+    });
+}
+
+function loadAdminBrands() {
+    const container = document.getElementById("admin-brands-list");
+    if (container) container.innerHTML = `<p style="color:var(--text-muted);">Loading…</p>`;
+
+    Promise.all([
+        Store.call("custom_webshop.api.catalog.get_all_brands"),
+        Store.call("custom_webshop.api.catalog.get_display_brands"),
+    ]).then(([allBrands, displayBrands]) => {
+        const displayMap = new Map();
+        (displayBrands || []).forEach((b, i) => {
+            const name = typeof b === "string" ? b : (b && b.brand);
+            const desc = (typeof b === "object" && b && b.description) ? b.description : "";
+            if (name) displayMap.set(name, { order: i, description: desc });
+        });
+
+        const inDisplay = (allBrands || [])
+            .filter(b => displayMap.has(b.brand))
+            .sort((a, b) => displayMap.get(a.brand).order - displayMap.get(b.brand).order)
+            .map(b => ({
+                ...b,
+                description: displayMap.get(b.brand).description || "",
+                enabled: true
+            }));
+
+        const notInDisplay = (allBrands || [])
+            .filter(b => !displayMap.has(b.brand))
+            .map(b => ({ ...b, description: "", enabled: false }));
+
+        adminBrandList = [...inDisplay, ...notInDisplay];
+        renderAdminBrandList();
+    }).catch(() => {
+        if (container) container.innerHTML = `<p style="color:#EF4444;">Failed to load brands.</p>`;
+    });
+}
+
+function initBrandTab() {
+    const saveBtn = document.getElementById("save-brands-btn");
+    if (!saveBtn) return;
+
+    saveBtn.addEventListener("click", () => {
+        const payload = adminBrandList
+            .filter(b => b.enabled)
+            .map(b => ({
+                brand: b.brand,
+                description: (b.description || "").trim()
+            }));
+        const statusEl = document.getElementById("save-brands-status");
+        saveBtn.disabled = true;
+        if (statusEl) statusEl.textContent = "Saving…";
+
+        Store.call("custom_webshop.api.catalog.save_display_brands", {
+            brand_names: JSON.stringify(payload),
+        }).then(() => {
+            Store.toast("Brand display order and descriptions saved!", "success");
+            if (statusEl) statusEl.textContent = "Saved.";
+        }).catch(err => {
+            Store.toast(err.message || Store.t("error_generic"), "error");
+            if (statusEl) statusEl.textContent = "Error saving.";
+        }).finally(() => {
+            saveBtn.disabled = false;
+            setTimeout(() => { if (statusEl) statusEl.textContent = ""; }, 3000);
+        });
+    });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PRODUCT SPECIFICATIONS MANAGER
+   ══════════════════════════════════════════════════════════════════════════ */
+
+let adminProductSpecsList = [];
+
+function renderAdminProductSpecsList() {
+    const container = document.getElementById("admin-product-specs-list");
+    if (!container) return;
+
+    if (!adminProductSpecsList.length) {
+        container.innerHTML = `<p style="color:var(--text-muted);">No specification attributes found in your product catalog.</p>`;
+        return;
+    }
+
+    container.innerHTML = adminProductSpecsList.map((row, idx) => `
+        <div class="admin-attr-row" data-idx="${idx}" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:10px;background:var(--bg-card,#fff);">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0;">
+                    <input type="checkbox" class="ps-enabled-cb" data-idx="${idx}" ${row.enabled ? "checked" : ""} style="width:16px;height:16px;accent-color:var(--primary-blue);">
+                    <span style="font-weight:600;font-size:0.95rem;">${Store.escapeHtml(row.attribute)}</span>
+                </label>
+                <div style="display:flex;gap:6px;flex-shrink:0;">
+                    <button class="btn btn-secondary btn-sm ps-move-btn" data-idx="${idx}" data-dir="up" title="Move Up" ${idx === 0 ? "disabled" : ""}>
+                        <i data-lucide="arrow-up" style="width:14px;height:14px;pointer-events:none;"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-sm ps-move-btn" data-idx="${idx}" data-dir="down" title="Move Down" ${idx === adminProductSpecsList.length - 1 ? "disabled" : ""}>
+                        <i data-lucide="arrow-down" style="width:14px;height:14px;pointer-events:none;"></i>
+                    </button>
+                </div>
+            </div>
+            <div style="padding-left:24px;">
+                <input type="text" class="form-input ps-label-input" data-idx="${idx}" placeholder="Custom customer-facing label (default: ${Store.escapeHtml(row.attribute)})..." value="${Store.escapeHtml(row.label || '')}" style="width:100%;font-size:0.875rem;padding:7px 10px;border-radius:6px;border:1px solid var(--border-subtle);background:var(--bg-input,#fff);">
+            </div>
+        </div>`).join("");
+
+    if (window.lucide) lucide.createIcons({ nodes: [container] });
+
+    container.querySelectorAll(".ps-enabled-cb").forEach(cb => {
+        cb.addEventListener("change", () => {
+            adminProductSpecsList[parseInt(cb.dataset.idx, 10)].enabled = cb.checked;
+        });
+    });
+
+    container.querySelectorAll(".ps-label-input").forEach(input => {
+        input.addEventListener("input", () => {
+            const i = parseInt(input.dataset.idx, 10);
+            if (adminProductSpecsList[i]) {
+                adminProductSpecsList[i].label = input.value;
+            }
+        });
+    });
+
+    container.querySelectorAll(".ps-move-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const i = parseInt(btn.dataset.idx, 10);
+            const newIdx = btn.dataset.dir === "up" ? i - 1 : i + 1;
+            if (newIdx < 0 || newIdx >= adminProductSpecsList.length) return;
+            [adminProductSpecsList[i], adminProductSpecsList[newIdx]] = [adminProductSpecsList[newIdx], adminProductSpecsList[i]];
+            renderAdminProductSpecsList();
+        });
+    });
+}
+
+function loadAdminProductSpecs() {
+    const container = document.getElementById("admin-product-specs-list");
+    if (container) container.innerHTML = `<p style="color:var(--text-muted);">Loading…</p>`;
+
+    Store.call("custom_webshop.api.catalog.get_display_product_specs_config")
+        .then(config => {
+            adminProductSpecsList = (config || []).map(row => ({
+                attribute: row.attribute,
+                enabled: row.enabled !== false,
+                label: row.label || row.attribute
+            }));
+            renderAdminProductSpecsList();
+        })
+        .catch(() => {
+            if (container) container.innerHTML = `<p style="color:#EF4444;">Failed to load specification attributes.</p>`;
+        });
+}
+
+function initProductSpecsTab() {
+    const saveBtn = document.getElementById("save-product-specs-btn");
+    if (!saveBtn) return;
+
+    saveBtn.addEventListener("click", () => {
+        const payload = adminProductSpecsList.map(item => ({
+            attribute: item.attribute,
+            enabled: Boolean(item.enabled),
+            label: (item.label || "").trim()
+        }));
+        const statusEl = document.getElementById("save-product-specs-status");
+        saveBtn.disabled = true;
+        if (statusEl) statusEl.textContent = "Saving…";
+
+        Store.call("custom_webshop.api.catalog.save_display_product_specs_config", {
+            config: JSON.stringify(payload),
+        }).then(() => {
+            Store.toast("Product specifications settings saved!", "success");
+            if (statusEl) statusEl.textContent = "Saved.";
+        }).catch(err => {
+            Store.toast(err.message || Store.t("error_generic"), "error");
+            if (statusEl) statusEl.textContent = "Error saving.";
+        }).finally(() => {
+            saveBtn.disabled = false;
+            setTimeout(() => { if (statusEl) statusEl.textContent = ""; }, 3000);
+        });
+    });
+}
+
 /* ── Entry point ─────────────────────────────────────────────────────────── */
 document.addEventListener("DOMContentLoaded", () => {
     Store.init();
@@ -634,6 +876,8 @@ document.addEventListener("DOMContentLoaded", () => {
     initSlidePreview();
     initSlideImagePicker();
     initToolFamilyTab();
+    initBrandTab();
+    initProductSpecsTab();
     // Load data for the default (first) tab
     loadAdminSlides();
 });
