@@ -44,13 +44,13 @@ function renderAdminSlideshowTable(slides) {
     }
 
     tbody.innerHTML = slides.map((slide, idx) => {
-        const img = slide.image || "/assets/custom_webshop/images/placeholder.jpg";
+        const img = slide.image || "/assets/custom_webshop/images/placeholder.svg";
         return `
         <tr>
             <td style="font-weight:700;color:var(--primary-blue);">${idx + 1}</td>
             <td>
                 <div style="width:80px;height:50px;overflow:hidden;border-radius:4px;background:#111;">
-                    <img src="${img}" style="width:100%;height:100%;object-fit:cover;" alt="slide">
+                    <img src="${img}" style="width:100%;height:100%;object-fit:cover;" alt="slide" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.svg';">
                 </div>
             </td>
             <td>

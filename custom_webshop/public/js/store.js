@@ -894,12 +894,12 @@ const Store = {
             const qty = item.qty || 1;
             const lineTotal = qty * (item.rate || 0);
             subtotal += lineTotal;
-            const img = item.image || "/assets/custom_webshop/images/placeholder.jpg";
+            const img = item.image || "/assets/custom_webshop/images/placeholder.svg";
             const code = item.item_code || "";
             const name = item.item_name || code;
             return `
                 <div class="drawer-item" data-item-code="${this.escapeAttr(code)}">
-                    <img src="${img}" alt="${this.escapeAttr(name)}" class="drawer-item-img">
+                    <img src="${img}" alt="${this.escapeAttr(name)}" class="drawer-item-img" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.svg';">
                     <div class="drawer-item-info">
                         <span class="drawer-item-name">${this.escapeAttr(name)}</span>
                         <div class="drawer-item-qty-row">

@@ -96,7 +96,7 @@ function renderDetailView(item, productInfoData, bootstrap, specifications) {
     const rawDesc = (bootstrap.item_description || item.description || item.web_long_description || item.short_description || "").trim();
     const hasHtmlTags = /<[a-z][\s\S]*>/i.test(rawDesc);
     const descriptionHtml = hasHtmlTags ? rawDesc : (rawDesc ? `<p>${escapeHtml(rawDesc)}</p>` : "");
-    const mainImg = bootstrap.item_image || item.image || item.website_image || "/assets/custom_webshop/images/placeholder.jpg";
+    const mainImg = bootstrap.item_image || item.image || item.website_image || "/assets/custom_webshop/images/placeholder.svg";
 
     const slides = (bootstrap.slides && bootstrap.slides.length)
         ? bootstrap.slides
@@ -136,14 +136,16 @@ function renderDetailView(item, productInfoData, bootstrap, specifications) {
         : (bootstrap.specifications || []);
 
     const formatSpecLabel = raw => {
-        const lower = (raw || "").toLowerCase();
-        if (lower.includes("brand") || (raw || "").includes("الماركة")) {
+        if (!raw) return "";
+        let text = stripHtml(raw).trim();
+        const lower = text.toLowerCase();
+        if (lower === "brand" || text === "الماركة") {
             return Store.t("filter_brand") || "Brand";
         }
-        if (lower === "material" || lower.includes("خامة") || lower.includes("مادة")) {
+        if (lower === "material" || text === "خامة" || text === "مادة") {
             return Store.t("filter_material") || "Material";
         }
-        return stripHtml(raw);
+        return text;
     };
 
     const renderSpecCell = s => {
@@ -151,8 +153,8 @@ function renderDetailView(item, productInfoData, bootstrap, specifications) {
         const val = escapeHtml(stripHtml(s.value || s.description || ""));
         return `
             <div class="spec-matrix-cell" title="${lbl}: ${val}">
-                <span class="spec-matrix-label">${lbl}</span>
-                <span class="spec-matrix-value">${val}</span>
+                <div class="spec-matrix-label">${lbl}</div>
+                <div class="spec-matrix-value">${val}</div>
             </div>
         `;
     };
@@ -168,7 +170,6 @@ function renderDetailView(item, productInfoData, bootstrap, specifications) {
                         <i data-lucide="cpu" style="width:16px;height:16px;color:var(--primary-blue);"></i>
                         ${Store.t("product_specifications")}
                     </h3>
-                    <span class="specs-badge-count">${specs.length}</span>
                 </div>
                 <div class="specs-matrix-grid">
                     ${cellsHTML}
@@ -179,7 +180,7 @@ function renderDetailView(item, productInfoData, bootstrap, specifications) {
 
     const thumbsHTML = uniqueImages.map((src, i) => `
         <div class="gallery-thumb ${i === 0 ? "active" : ""}" data-src="${encodeURI(src)}" onclick="updateMainDetailImage(this.dataset.src, this)">
-            <img src="${escapeHtml(src)}" alt="View ${i + 1}">
+            <img src="${escapeHtml(src)}" alt="View ${i + 1}" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.svg';">
         </div>
     `).join("");
 
@@ -187,7 +188,7 @@ function renderDetailView(item, productInfoData, bootstrap, specifications) {
         <div class="detail-layout">
             <div class="detail-gallery">
                 <div class="detail-main-img-box">
-                    <img src="${escapeHtml(uniqueImages[0])}" alt="${escapeHtml(displayName)}" id="detail-main-image-element" class="detail-main-img">
+                    <img src="${escapeHtml(uniqueImages[0])}" alt="${escapeHtml(displayName)}" id="detail-main-image-element" class="detail-main-img" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.svg';">
                 </div>
                 ${uniqueImages.length > 1 ? `<div class="detail-gallery-thumbs">${thumbsHTML}</div>` : ""}
             </div>
@@ -241,7 +242,7 @@ function renderRecommendedProducts(recommended) {
     section.style.display = "";
     grid.innerHTML = recommended.map(p => {
         const pImg = p.image || p.website_item_thumbnail || p.website_image
-            || "/assets/custom_webshop/images/placeholder.jpg";
+            || "/assets/custom_webshop/images/placeholder.svg";
         const pName = p.website_item_name || p.item_code || "";
         const pPrice = p.formatted_price || "—";
         const pHref = Store.productLink({ route: p.route, item_code: p.item_code, name: p.item_code });
@@ -250,7 +251,7 @@ function renderRecommendedProducts(recommended) {
 
         return `<div class="product-card">
             <div class="product-img-wrapper" onclick="window.location.href='${pHref}'">
-                <img src="${escapeHtml(pImg)}" alt="${escapeHtml(pName)}" class="product-img" loading="lazy" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.jpg';">
+                <img src="${escapeHtml(pImg)}" alt="${escapeHtml(pName)}" class="product-img" loading="lazy" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.svg';">
             </div>
             <div class="product-info">
                 <h4 class="product-name" onclick="window.location.href='${pHref}'">${escapeHtml(pName)}</h4>

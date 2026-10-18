@@ -301,6 +301,27 @@ class TestBrandDisplay(FrappeTestCase):
 
 
 class TestProductVariantSpecifications(FrappeTestCase):
+    def setUp(self):
+        super().setUp()
+        self._orig_specs_config = catalog._read_display_product_specs_config()
+        frappe.set_user("Administrator")
+        frappe.db.sql(
+            "DELETE FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+            (catalog._SINGLES_DOCTYPE, catalog._SPECS_SINGLES_FIELD),
+        )
+        frappe.db.commit()
+
+    def tearDown(self):
+        if self._orig_specs_config is not None:
+            catalog._write_display_product_specs_config(self._orig_specs_config)
+        else:
+            frappe.db.sql(
+                "DELETE FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+                (catalog._SINGLES_DOCTYPE, catalog._SPECS_SINGLES_FIELD),
+            )
+            frappe.db.commit()
+        super().tearDown()
+
     def test_get_item_variant_specifications_empty(self):
         """Empty or non-existent item code returns empty list."""
         self.assertEqual(catalog.get_item_variant_specifications(""), [])
@@ -379,6 +400,18 @@ class TestProductVariantSpecifications(FrappeTestCase):
         specs_12 = catalog.get_item_variant_specifications("TEST-SPEC-12ATTR")
         self.assertEqual(len(specs_12), 12)
 
+    def test_bilingual_specifications_resolution(self):
+        """Item with bilingual attribute (English - Arabic) resolves cleanly."""
+        self._ensure_test_spec_item("TEST-SPEC-BILINGUAL", {
+            "Cutting Edge Diameter - قطر الحد القاطع": "16",
+            "Tool Overall Length - الطول الكلي": "45",
+        })
+        specs = catalog.get_item_variant_specifications("TEST-SPEC-BILINGUAL")
+        self.assertEqual(len(specs), 2)
+        attr_names = [s["attribute"] for s in specs]
+        self.assertIn("Cutting Edge Diameter - قطر الحد القاطع", attr_names)
+        self.assertIn("Tool Overall Length - الطول الكلي", attr_names)
+
     def test_get_all_specification_attributes(self):
         """get_all_specification_attributes returns all discovered attributes."""
         attrs = catalog.get_all_specification_attributes()
@@ -424,6 +457,59 @@ class TestProductVariantSpecifications(FrappeTestCase):
                     (catalog._SINGLES_DOCTYPE, catalog._SPECS_SINGLES_FIELD),
                 )
                 frappe.db.commit()
+
+    def test_empty_folder_creation_and_subsequent_value_addition(self):
+        """Admin can save an empty folder, then subsequently assign both standard and custom tools to it."""
+        # 1. Save initially empty folder
+        payload_step1 = [
+            {
+                "key": "tool_family",
+                "enabled": True,
+                "values": [],
+                "folders": [
+                    {"id": "f_empty", "label": "Upcoming Mill Types", "enabled": True, "values": []}
+                ]
+            }
+        ]
+        normalized_step1 = catalog_filters.normalize_config(payload_step1)
+        tf_step1 = normalized_step1["sections"][0]
+        self.assertEqual(len(tf_step1["folders"]), 1)
+        self.assertEqual(tf_step1["folders"][0]["id"], "f_empty")
+        self.assertEqual(tf_step1["folders"][0]["values"], [])
+
+        # 2. In step 2, admin adds both a standard tool ("SEM") and a custom tool ("CUSTOMMILL") to this existing folder
+        payload_step2 = [
+            {
+                "key": "tool_family",
+                "enabled": True,
+                "values": [
+                    {"value": "CUSTOMMILL", "label": "Custom Mill Tool", "enabled": True, "custom": True}
+                ],
+                "folders": [
+                    {"id": "f_empty", "label": "Upcoming Mill Types", "enabled": True, "values": ["SEM", "CUSTOMMILL"]}
+                ]
+            }
+        ]
+        normalized_step2 = catalog_filters.normalize_config(payload_step2)
+        tf_step2 = normalized_step2["sections"][0]
+        self.assertEqual(tf_step2["folders"][0]["values"], ["SEM", "CUSTOMMILL"])
+
+        # 3. Merging with discovered tools keeps both in the folder
+        discovered = [
+            {"key": "tool_family", "type": "tool_family", "name": "Cutting Tool", "values": ["SEM", "FEM", "DR"]}
+        ]
+        merged = catalog_filters.merge_config(normalized_step2, discovered)
+        tf_merged = merged[0]
+        self.assertEqual(tf_merged["folders"][0]["values"], ["SEM", "CUSTOMMILL"])
+
+        # 4. Public catalog filter groups both tools under this folder
+        public = catalog_filters.build_public_sections(merged)
+        tf_public = public[0]
+        self.assertEqual(len(tf_public["folders"]), 1)
+        folder_pub_vals = [v["value"] for v in tf_public["folders"][0]["values"]]
+        self.assertIn("SEM", folder_pub_vals)
+        self.assertIn("CUSTOMMILL", folder_pub_vals)
+
 
 
 

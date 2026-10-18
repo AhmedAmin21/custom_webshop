@@ -51,10 +51,10 @@ function renderCartItems(doc) {
 
     cartList.innerHTML = items.map(item => {
         const lineTotal = (item.qty || 1) * (item.rate || 0);
-        const img = item.image || "/assets/custom_webshop/images/placeholder.jpg";
+        const img = item.image || "/assets/custom_webshop/images/placeholder.svg";
         return `
             <div class="cart-item">
-                <img src="${img}" alt="${item.item_name || item.item_code}" class="cart-item-img">
+                <img src="${img}" alt="${item.item_name || item.item_code}" class="cart-item-img" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.svg';">
                 <div class="cart-item-info">
                     <a href="/product?item=${encodeURIComponent(item.item_code)}" class="cart-item-title">${item.item_name || item.item_code}</a>
                     <div class="cart-item-cat">Item Code: ${item.item_code} | Unit: ${parseFloat(item.rate || 0).toFixed(2)}</div>

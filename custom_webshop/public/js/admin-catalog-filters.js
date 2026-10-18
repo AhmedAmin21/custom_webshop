@@ -59,10 +59,12 @@ function renderAdminCatalogFilters() {
 
         // Folder lookup map for tool_family
         const toolFolderMap = {};
+        const toolFolderIdMap = {};
         if (sec.folders) {
             sec.folders.forEach(f => {
                 (f.values || []).forEach(val => {
                     toolFolderMap[val] = f.label || "Folder";
+                    toolFolderIdMap[val] = f.id;
                 });
             });
         }
@@ -108,7 +110,7 @@ function renderAdminCatalogFilters() {
                     </div>
                 </div>
 
-                ${renderSectionFoldersPanel(sec, secIdx)}
+                ${renderSectionFoldersPanel(sec, secIdx, toolFolderMap)}
                 ${renderAddCustomValueForm(sec, secIdx)}
 
                 <!-- Search and Values Table -->
@@ -128,14 +130,13 @@ function renderAdminCatalogFilters() {
                                 <th style="width:130px;">Original (ERP)</th>
                                 <th style="width:170px;">Search Value</th>
                                 <th>Display Label to Customer</th>
-                                <th style="width:130px;">Folder / Origin</th>
+                                <th style="width:160px;">Folder / Origin</th>
                                 <th style="width:60px;text-align:center;">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${filteredValues.length ? filteredValues.map(v => {
                                 const realIdx = sec.values.findIndex(item => item.value === v.value);
-                                const folderName = toolFolderMap[v.value];
                                 const currentSearchVal = v.search_value || v.value;
                                 const isModified = v.search_value && v.search_value !== v.value;
                                 return `
@@ -156,7 +157,19 @@ function renderAdminCatalogFilters() {
                                         <input type="text" class="form-input val-label-input" data-sec-idx="${secIdx}" data-val-idx="${realIdx}" value="${Store.escapeAttr(v.label || "")}" placeholder="${Store.escapeAttr(currentSearchVal)}" style="height:30px;font-size:0.85rem;padding:4px 8px;" title="Label shown to customer">
                                     </td>
                                     <td>
-                                        ${folderName ? `<span class="admin-folder-pill"><i data-lucide="folder" style="width:12px;height:12px;"></i> ${Store.escapeHtml(folderName)}</span>` : (v.custom ? `<span style="font-size:0.75rem;font-weight:700;color:#10B981;background:rgba(16,185,129,0.1);padding:2px 6px;border-radius:4px;">Custom</span>` : `<span style="font-size:0.75rem;color:var(--text-muted);">Standard</span>`)}
+                                        ${sec.type === "tool_family" ? `
+                                            <div style="display:flex;align-items:center;gap:6px;">
+                                                <select class="form-input tool-folder-assign-select" data-sec-idx="${secIdx}" data-tool-val="${Store.escapeAttr(v.value)}" style="height:28px;font-size:0.78rem;padding:2px 6px;max-width:140px;background:var(--bg-subtle,#f8fafc);" title="Assign to folder">
+                                                    <option value="">(No folder)</option>
+                                                    ${(sec.folders || []).map(f => `
+                                                        <option value="${Store.escapeAttr(f.id)}" ${f.id === toolFolderIdMap[v.value] ? "selected" : ""}>
+                                                            📁 ${Store.escapeHtml(f.label)}
+                                                        </option>
+                                                    `).join("")}
+                                                </select>
+                                                ${v.custom ? `<span style="font-size:0.7rem;font-weight:700;color:#10B981;background:rgba(16,185,129,0.1);padding:1px 5px;border-radius:4px;" title="Custom Value">Custom</span>` : ""}
+                                            </div>
+                                        ` : (v.custom ? `<span style="font-size:0.75rem;font-weight:700;color:#10B981;background:rgba(16,185,129,0.1);padding:2px 6px;border-radius:4px;">Custom</span>` : `<span style="font-size:0.75rem;color:var(--text-muted);">Standard</span>`)}
                                     </td>
                                     <td style="text-align:center;">
                                         ${v.custom ? `
@@ -189,7 +202,7 @@ function renderAdminCatalogFilters() {
 }
 
 /* ── Folders Manager (for Cutting Tools only) ────────────────────────────── */
-function renderSectionFoldersPanel(sec, secIdx) {
+function renderSectionFoldersPanel(sec, secIdx, toolFolderMap = {}) {
     if (sec.type !== "tool_family") return "";
 
     const folders = sec.folders || [];
@@ -220,7 +233,7 @@ function renderSectionFoldersPanel(sec, secIdx) {
                     Cancel
                 </button>
             </div>
-            <p style="font-size:0.75rem;color:var(--text-muted);margin:0 0 6px;">Select tools to include in this folder:</p>
+            <p style="font-size:0.75rem;color:var(--text-muted);margin:0 0 6px;">Select tools to include in this folder (optional — tools can also be added after saving):</p>
             <div style="max-height:140px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;padding:6px;border:1px solid var(--border-subtle);border-radius:4px;background:var(--bg-subtle,#f8fafc);" id="new-folder-tool-checkboxes">
                 ${allTools.map(t => `
                     <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;cursor:pointer;">
@@ -234,7 +247,10 @@ function renderSectionFoldersPanel(sec, secIdx) {
         <!-- Existing Folders List -->
         ${folders.length ? `
             <div style="display:flex;flex-direction:column;gap:8px;">
-                ${folders.map((f, fIdx) => `
+                ${folders.map((f, fIdx) => {
+                    const currentSet = new Set(f.values || []);
+                    const availableTools = allTools.filter(t => !currentSet.has(t));
+                    return `
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;background:var(--bg-card,#fff);border:1px solid var(--border-subtle);border-radius:6px;flex-wrap:wrap;">
                         <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:200px;">
                             <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
@@ -246,12 +262,22 @@ function renderSectionFoldersPanel(sec, secIdx) {
 
                         <!-- Tools chips / pills in this folder -->
                         <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:2;">
-                            ${(f.values || []).map((toolVal, toolIdx) => `
+                            ${(f.values || []).map((toolVal) => `
                                 <span class="admin-folder-pill" style="font-size:0.75rem;padding:2px 6px;">
                                     <code>${Store.escapeHtml(toolVal)}</code>
                                     <button type="button" class="remove-tool-from-folder-btn" data-sec-idx="${secIdx}" data-f-idx="${fIdx}" data-tool-val="${Store.escapeAttr(toolVal)}" style="border:none;background:transparent;cursor:pointer;color:var(--text-muted);padding:0;" title="Remove from folder">×</button>
                                 </span>
                             `).join("")}
+
+                            <div style="display:inline-flex;align-items:center;margin-left:4px;">
+                                <select class="form-input add-tool-to-folder-select" data-sec-idx="${secIdx}" data-f-idx="${fIdx}" style="height:26px;font-size:0.75rem;padding:1px 6px;max-width:160px;background:var(--bg-subtle,#f8fafc);border-style:dashed;cursor:pointer;" title="Add tool to this folder">
+                                    <option value="">+ Add tool…</option>
+                                    ${availableTools.length ? availableTools.map(t => {
+                                        const other = toolFolderMap[t];
+                                        return `<option value="${Store.escapeAttr(t)}">${Store.escapeHtml(t)}${other ? ` (in ${Store.escapeHtml(other)})` : ""}</option>`;
+                                    }).join("") : `<option value="" disabled>All tools added</option>`}
+                                </select>
+                            </div>
                         </div>
 
                         <div style="display:flex;gap:6px;align-items:center;">
@@ -259,8 +285,8 @@ function renderSectionFoldersPanel(sec, secIdx) {
                                 <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
                             </button>
                         </div>
-                    </div>
-                `).join("")}
+                    </div>`;
+                }).join("")}
             </div>
         ` : `
             <p style="font-size:0.8rem;color:var(--text-muted);margin:0;">No folders created yet. Click "Create Folder" to group tools (e.g. Drilling Tools).</p>
@@ -275,6 +301,15 @@ function renderAddCustomValueForm(sec, secIdx) {
     const placeholderVal = sec.key === "tool_family" ? "e.g. SEMT" : "e.g. CERAMIC";
     const placeholderLbl = sec.key === "tool_family" ? "e.g. Spiral End Mill Tip" : "e.g. High Performance Ceramic";
 
+    const folderSelectHtml = sec.key === "tool_family" && (sec.folders || []).length ? `
+        <div style="min-width:160px;">
+            <select class="form-input add-custom-folder-select" data-sec-idx="${secIdx}" style="height:32px;font-size:0.82rem;" title="Target Folder (optional)">
+                <option value="">Folder: None (Top Level)</option>
+                ${sec.folders.map(f => `<option value="${Store.escapeAttr(f.id)}">📁 ${Store.escapeHtml(f.label)}</option>`).join("")}
+            </select>
+        </div>
+    ` : "";
+
     return `
     <div style="background:var(--bg-subtle,#f8fafc);border:1px dashed var(--border-subtle);border-radius:6px;padding:12px;margin-bottom:16px;">
         <h6 style="margin:0 0 8px;font-size:0.82rem;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:6px;">
@@ -287,6 +322,7 @@ function renderAddCustomValueForm(sec, secIdx) {
             <div style="flex:1;min-width:180px;">
                 <input type="text" class="form-input add-custom-lbl-input" data-sec-idx="${secIdx}" placeholder="${placeholderLbl}" style="height:32px;font-size:0.85rem;" title="Customer Display Label">
             </div>
+            ${folderSelectHtml}
             <button type="button" class="btn btn-secondary btn-sm add-custom-val-btn" data-sec-idx="${secIdx}" style="padding:6px 14px;font-weight:600;">
                 <i data-lucide="plus" style="width:14px;height:14px;"></i> Add
             </button>
@@ -469,6 +505,8 @@ function bindAdminCatalogFilterEvents() {
 
             const valInput = container.querySelector(`.add-custom-val-input[data-sec-idx="${secIdx}"]`);
             const lblInput = container.querySelector(`.add-custom-lbl-input[data-sec-idx="${secIdx}"]`);
+            const folderSelect = container.querySelector(`.add-custom-folder-select[data-sec-idx="${secIdx}"]`);
+            const targetFolderId = folderSelect?.value;
 
             const rawVal = (valInput?.value || "").trim().toUpperCase();
             const rawLbl = (lblInput?.value || "").trim();
@@ -493,12 +531,22 @@ function bindAdminCatalogFilterEvents() {
 
             sec.values.push({
                 value: rawVal,
+                search_value: rawVal,
                 label: rawLbl || rawVal,
                 enabled: true,
                 custom: true
             });
 
-            Store.toast(`Added custom value "${rawVal}" to ${sec.name}.`, "success");
+            if (targetFolderId && sec.folders) {
+                const targetFolder = sec.folders.find(f => f.id === targetFolderId);
+                if (targetFolder) {
+                    if (!targetFolder.values) targetFolder.values = [];
+                    targetFolder.values.push(rawVal);
+                    Store.toast(`Added custom value "${rawVal}" to folder "${targetFolder.label}".`, "success");
+                }
+            } else {
+                Store.toast(`Added custom value "${rawVal}" to ${sec.name}.`, "success");
+            }
             renderAdminCatalogFilters();
         });
     });
@@ -540,16 +588,13 @@ function bindAdminCatalogFilterEvents() {
             const checkedTools = [...document.querySelectorAll(".new-folder-tool-cb:checked")]
                 .map(cb => cb.value);
 
-            if (!checkedTools.length) {
-                Store.toast("Please check at least one tool to include in this folder.", "error");
-                return;
-            }
-
             // Remove selected tools from existing folders so a tool is in only one folder
             if (!sec.folders) sec.folders = [];
-            sec.folders.forEach(f => {
-                f.values = (f.values || []).filter(v => !checkedTools.includes(v));
-            });
+            if (checkedTools.length) {
+                sec.folders.forEach(f => {
+                    f.values = (f.values || []).filter(v => !checkedTools.includes(v));
+                });
+            }
 
             sec.folders.push({
                 id: "f_" + Math.random().toString(36).substring(2, 10),
@@ -558,10 +603,70 @@ function bindAdminCatalogFilterEvents() {
                 values: checkedTools
             });
 
-            Store.toast(`Folder "${folderName}" created with ${checkedTools.length} tools.`, "success");
+            Store.toast(`Folder "${folderName}" created${checkedTools.length ? ` with ${checkedTools.length} tools.` : '. You can now add tools to it.'}`, "success");
             renderAdminCatalogFilters();
         });
     }
+
+    // Add Tool to Existing Folder from Folder Card inline select
+    container.querySelectorAll(".add-tool-to-folder-select").forEach(sel => {
+        sel.addEventListener("change", () => {
+            const secIdx = parseInt(sel.dataset.secIdx, 10);
+            const fIdx = parseInt(sel.dataset.fIdx, 10);
+            const toolVal = sel.value;
+            if (!toolVal) return;
+
+            const sec = adminCatalogSections[secIdx];
+            const folder = sec?.folders?.[fIdx];
+            if (!sec || !folder) return;
+
+            // Remove tool from any other folder in this section
+            (sec.folders || []).forEach((f, idx) => {
+                if (idx !== fIdx) {
+                    f.values = (f.values || []).filter(v => v !== toolVal);
+                }
+            });
+
+            if (!folder.values) folder.values = [];
+            if (!folder.values.includes(toolVal)) {
+                folder.values.push(toolVal);
+            }
+
+            Store.toast(`Added "${toolVal}" to folder "${folder.label}".`, "success");
+            renderAdminCatalogFilters();
+        });
+    });
+
+    // Assign / Reassign Tool Folder from Values Table
+    container.querySelectorAll(".tool-folder-assign-select").forEach(sel => {
+        sel.addEventListener("change", () => {
+            const secIdx = parseInt(sel.dataset.secIdx, 10);
+            const toolVal = sel.dataset.toolVal;
+            const targetFolderId = sel.value;
+
+            const sec = adminCatalogSections[secIdx];
+            if (!sec) return;
+
+            // Remove tool from all folders in this section first
+            (sec.folders || []).forEach(f => {
+                f.values = (f.values || []).filter(v => v !== toolVal);
+            });
+
+            // If a folder was selected, add tool to that folder
+            if (targetFolderId) {
+                const targetFolder = (sec.folders || []).find(f => f.id === targetFolderId);
+                if (targetFolder) {
+                    if (!targetFolder.values) targetFolder.values = [];
+                    targetFolder.values.push(toolVal);
+                    Store.toast(`Assigned "${toolVal}" to folder "${targetFolder.label}".`, "success");
+                }
+            } else {
+                Store.toast(`Moved "${toolVal}" to top level (no folder).`, "info");
+            }
+
+            renderAdminCatalogFilters();
+        });
+    });
 
     // Folder Enable Toggle
     container.querySelectorAll(".folder-enabled-toggle").forEach(cb => {
