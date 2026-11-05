@@ -45,6 +45,39 @@ def get_full_product_page_data(item_name):
 	
 	# 2. Fetch product info (price, stock)
 	info = get_product_info_for_website(item_code=item_code, skip_quotation_creation=True) or {}
+
+	# Ensure price in product_info and item is always the latest Item Price
+	price_list = frappe.db.get_single_value("Webshop Settings", "price_list")
+	if price_list and item_code:
+		latest_prices = frappe.get_all(
+			"Item Price",
+			fields=["price_list_rate", "currency"],
+			filters={"price_list": price_list, "item_code": item_code, "selling": 1},
+			order_by="valid_from DESC, modified DESC",
+			limit=1,
+		)
+		if not latest_prices:
+			template_code = frappe.db.get_value("Item", item_code, "variant_of")
+			if template_code:
+				latest_prices = frappe.get_all(
+					"Item Price",
+					fields=["price_list_rate", "currency"],
+					filters={"price_list": price_list, "item_code": template_code, "selling": 1},
+					order_by="valid_from DESC, modified DESC",
+					limit=1,
+				)
+		if latest_prices:
+			lp = latest_prices[0]
+			currency = lp.currency or frappe.db.get_value("Price List", price_list, "currency")
+			formatted_rate = frappe.utils.fmt_money(lp.price_list_rate, currency=currency)
+			p_info = info.setdefault("product_info", {})
+			p_price = p_info.setdefault("price", {})
+			p_price["price_list_rate"] = lp.price_list_rate
+			p_price["currency"] = currency
+			p_price["formatted_price"] = formatted_rate
+			item["price"] = lp.price_list_rate
+			item["price_list_rate"] = lp.price_list_rate
+			item["formatted_price"] = formatted_rate
 	
 	# 3. Fetch item master details
 	master = get_item_master_details(item_code) or {}
@@ -909,12 +942,17 @@ def get_items_by_tool_family(tool_family, material=None, start=0, page_length=20
 		FROM `tabWebsite Item` wi
 		INNER JOIN `tabItem` i ON i.name = wi.item_code
 		LEFT JOIN `tabItem Price` ip
-			ON ip.item_code = wi.item_code
-			AND ip.selling = 1
-			AND ip.price_list = (
-				SELECT value FROM `tabSingles`
-				WHERE doctype = 'Webshop Settings'
-				  AND field = 'price_list'
+			ON ip.name = (
+				SELECT ip2.name FROM `tabItem Price` ip2
+				WHERE ip2.item_code = wi.item_code
+				  AND ip2.selling = 1
+				  AND ip2.price_list = (
+					SELECT value FROM `tabSingles`
+					WHERE doctype = 'Webshop Settings'
+					  AND field = 'price_list'
+					LIMIT 1
+				  )
+				ORDER BY COALESCE(ip2.valid_from, '1970-01-01') DESC, ip2.modified DESC
 				LIMIT 1
 			)
 		WHERE wi.published = 1
@@ -1074,11 +1112,16 @@ def get_catalog_products(
 		FROM `tabWebsite Item` wi
 		INNER JOIN `tabItem` i ON i.name = wi.item_code
 		LEFT JOIN `tabItem Price` ip
-			ON ip.item_code = wi.item_code
-			AND ip.selling = 1
-			AND ip.price_list = (
-				SELECT value FROM `tabSingles`
-				WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+			ON ip.name = (
+				SELECT ip2.name FROM `tabItem Price` ip2
+				WHERE ip2.item_code = wi.item_code
+				  AND ip2.selling = 1
+				  AND ip2.price_list = (
+					SELECT value FROM `tabSingles`
+					WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+					LIMIT 1
+				  )
+				ORDER BY COALESCE(ip2.valid_from, '1970-01-01') DESC, ip2.modified DESC
 				LIMIT 1
 			)
 		WHERE wi.published = 1
@@ -1173,11 +1216,16 @@ def get_catalog_products(
 		FROM `tabWebsite Item` wi
 		INNER JOIN `tabItem` i ON i.name = wi.item_code
 		LEFT JOIN `tabItem Price` ip
-			ON ip.item_code = wi.item_code
-			AND ip.selling = 1
-			AND ip.price_list = (
-				SELECT value FROM `tabSingles`
-				WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+			ON ip.name = (
+				SELECT ip2.name FROM `tabItem Price` ip2
+				WHERE ip2.item_code = wi.item_code
+				  AND ip2.selling = 1
+				  AND ip2.price_list = (
+					SELECT value FROM `tabSingles`
+					WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+					LIMIT 1
+				  )
+				ORDER BY COALESCE(ip2.valid_from, '1970-01-01') DESC, ip2.modified DESC
 				LIMIT 1
 			)
 		WHERE wi.item_code IN ({placeholders})
@@ -1311,11 +1359,16 @@ def get_trending_products(limit=6):
 		FROM `tabWebsite Item` wi
 		INNER JOIN `tabItem` i ON i.name = wi.item_code
 		LEFT JOIN `tabItem Price` ip
-			ON ip.item_code = wi.item_code
-			AND ip.selling = 1
-			AND ip.price_list = (
-				SELECT value FROM `tabSingles`
-				WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+			ON ip.name = (
+				SELECT ip2.name FROM `tabItem Price` ip2
+				WHERE ip2.item_code = wi.item_code
+				  AND ip2.selling = 1
+				  AND ip2.price_list = (
+					SELECT value FROM `tabSingles`
+					WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+					LIMIT 1
+				  )
+				ORDER BY COALESCE(ip2.valid_from, '1970-01-01') DESC, ip2.modified DESC
 				LIMIT 1
 			)
 		WHERE wi.item_code IN ({placeholders})
@@ -1391,11 +1444,16 @@ def get_cart_preview(item_codes):
 		FROM `tabWebsite Item` wi
 		INNER JOIN `tabItem` i ON i.name = wi.item_code
 		LEFT JOIN `tabItem Price` ip
-			ON ip.item_code = wi.item_code
-			AND ip.selling = 1
-			AND ip.price_list = (
-				SELECT value FROM `tabSingles`
-				WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+			ON ip.name = (
+				SELECT ip2.name FROM `tabItem Price` ip2
+				WHERE ip2.item_code = wi.item_code
+				  AND ip2.selling = 1
+				  AND ip2.price_list = (
+					SELECT value FROM `tabSingles`
+					WHERE doctype = 'Webshop Settings' AND field = 'price_list'
+					LIMIT 1
+				  )
+				ORDER BY COALESCE(ip2.valid_from, '1970-01-01') DESC, ip2.modified DESC
 				LIMIT 1
 			)
 		WHERE wi.published = 1

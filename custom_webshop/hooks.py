@@ -30,6 +30,7 @@ app_license = "mit"
 
 # include js, css files in header of web template
 web_include_css = "/assets/custom_webshop/css/cart.css"
+web_include_js = "/assets/custom_webshop/js/chatwoot.js"
 
 # Every page's asset URLs carry the build stamp, so a rebuild is a new URL
 # rather than a change a twelve-hour cache header hides - see
@@ -156,6 +157,9 @@ after_migrate = "custom_webshop.install.after_migrate"
 # Hook on document methods and events
 
 doc_events = {
+	"Item": {
+		"on_update": "custom_webshop.item_sync.sync_item_to_website_item",
+	},
 	"Contact": {
 		# Keeps the canonical E.164 column in step with whatever local
 		# format is stored in Contact Phone.phone. Never throws, so it
