@@ -54,6 +54,7 @@
             <ul class="nav-links">
                 <li><a href="/shop" class="nav-link" data-i18n="nav_home">Home</a></li>
                 <li><a href="/catalog" class="nav-link" data-i18n="nav_catalog">All Products</a></li>
+                <li id="nav-services-item" {% if not has_active_services %}style="display:none;"{% endif %}><a href="/shop#services-section" class="nav-link" id="nav-services-link" data-i18n="nav_services">Our Services</a></li>
                 <li><a href="/orders" class="nav-link" data-i18n="nav_orders">Track Orders</a></li>
                 <li><a href="/admin" class="nav-link active" data-i18n="nav_admin">Admin Panel</a></li>
             </ul>
@@ -94,6 +95,7 @@
                     <li><a href="#" class="admin-menu-link" data-tab="brands">Brand Display</a></li>
                     <li><a href="#" class="admin-menu-link" data-tab="productspecs">Product Specifications</a></li>
                     <li><a href="#" class="admin-menu-link" data-tab="catalogfilters">Catalog Filters</a></li>
+                    <li><a href="#" class="admin-menu-link" data-tab="services">Services Manager</a></li>
                 </ul>
             </div>
 
@@ -112,7 +114,8 @@
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:32px; border-bottom:1px dashed var(--border-subtle); padding-bottom:32px;">
                             <!-- Form -->
                             <form id="admin-add-slide-form" class="delivery-form" style="margin:0;">
-                                <h4 class="specs-table-title" style="margin-bottom:12px;">Add Custom Banner Slide</h4>
+                                <input type="hidden" id="slide-editing-name">
+                                <h4 class="specs-table-title" id="slide-form-heading" style="margin-bottom:12px;">Add Custom Banner Slide</h4>
                                 <div class="form-group">
                                     <label for="slide-eyebrow">Eyebrow Caption *</label>
                                     <input type="text" id="slide-eyebrow" required placeholder="e.g. HIGH ACCURACY MACHINERY" class="form-input">
@@ -126,8 +129,14 @@
                                     <textarea id="slide-subtitle" required placeholder="Describe details of this segment..." class="form-input" rows="2"></textarea>
                                 </div>
                                 <div class="form-group" style="margin-top:10px;">
-                                    <label for="slide-link">CTA Button Target Link</label>
-                                    <input type="text" id="slide-link" placeholder="e.g. /catalog" value="/catalog" class="form-input">
+                                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                                        <label style="margin:0;">CTA Buttons</label>
+                                        <button type="button" class="btn btn-secondary btn-sm" id="add-slide-btn-row" style="padding:4px 10px; font-size:0.75rem;">
+                                            <i data-lucide="plus" style="width:13px; height:13px;"></i> Add Button
+                                        </button>
+                                    </div>
+                                    <div id="slide-buttons-list" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
+                                    <p style="font-size:0.75rem; color:var(--text-muted); margin:6px 0 0;">Set each button's text, target URL, and style (or remove all for a banner without buttons).</p>
                                 </div>
                                 <div class="form-group" style="margin-top:10px;">
                                     <label>Background Image</label>
@@ -150,25 +159,51 @@
                                             </button>
                                         </div>
                                     </div>
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+                                        <div>
+                                            <label for="slide-image-fit" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:4px; display:block;">Image Fit</label>
+                                            <select id="slide-image-fit" class="form-input" style="font-size:0.82rem; padding:6px 8px;">
+                                                <option value="contain" selected>Full Image (No Crop)</option>
+                                                <option value="cover">Fill Banner (Cover)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="slide-image-position" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:4px; display:block;">Image Position</label>
+                                            <select id="slide-image-position" class="form-input" style="font-size:0.82rem; padding:6px 8px;">
+                                                <option value="auto" selected>Side (Opposite Text)</option>
+                                                <option value="center">Center</option>
+                                                <option value="top">Top</option>
+                                                <option value="bottom">Bottom</option>
+                                                <option value="left">Left</option>
+                                                <option value="right">Right</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
-                                <button type="submit" class="btn btn-primary" style="margin-top:16px; width:100%;">
-                                    <i data-lucide="plus-circle" class="btn-icon"></i> Add Slide to Hero
-                                </button>
+                                <div style="display:flex; gap:8px; margin-top:16px;">
+                                    <button type="submit" id="slide-submit-btn" class="btn btn-primary" style="flex:1;">
+                                        <i data-lucide="plus-circle" class="btn-icon"></i> Add Slide to Hero
+                                    </button>
+                                    <button type="button" id="cancel-slide-edit-btn" class="btn btn-secondary" style="display:none;">
+                                        Cancel
+                                    </button>
+                                </div>
                             </form>
 
                             <!-- Live preview -->
                             <div>
                                 <h4 class="specs-table-title" style="margin-bottom:12px;">Live Preview</h4>
-                                <div id="slide-preview-panel" style="position:relative;width:100%;aspect-ratio:16/7;border-radius:8px;overflow:hidden;background:#111;border:1px solid var(--border-subtle);">
-                                    <div id="slide-preview-bg" style="position:absolute;inset:0;background-size:cover;background-position:center;transition:background-image 0.3s;"></div>
-                                    <div style="position:absolute;inset:0;background:linear-gradient(to right,rgba(0,0,0,0.75) 0%,rgba(0,0,0,0.3) 60%,transparent 100%);"></div>
-                                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:24px;">
+                                <div id="slide-preview-panel" style="position:relative;width:100%;aspect-ratio:16/6;border-radius:8px;overflow:hidden;background:#0B1329;border:1px solid var(--border-subtle);display:grid;grid-template-columns:1.05fr 0.95fr;align-items:center;gap:14px;padding:18px 22px;">
+                                    <div id="slide-preview-bg" style="display:none;position:absolute;inset:0;background-size:cover;background-position:center center;background-repeat:no-repeat;opacity:0.92;transition:background-image 0.3s;"></div>
+                                    <div id="slide-preview-gradient" style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,rgba(11,19,41,0.82) 0%,rgba(11,19,41,0.35) 55%,rgba(11,19,41,0.05) 100%);"></div>
+                                    <div id="slide-preview-content" style="position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;min-width:0;">
                                         <span id="slide-preview-eyebrow" style="font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:var(--primary-blue,#2563eb);text-transform:uppercase;margin-bottom:8px;">EYEBROW CAPTION</span>
-                                        <div id="slide-preview-title" style="font-size:1.3rem;font-weight:800;color:#fff;line-height:1.25;margin-bottom:8px;font-family:var(--font-heading,sans-serif);">Hero Title Text</div>
-                                        <div id="slide-preview-subtitle" style="font-size:0.8rem;color:rgba(255,255,255,0.75);line-height:1.5;margin-bottom:14px;max-width:80%;">Subtitle description goes here.</div>
-                                        <div style="display:flex;gap:8px;">
-                                            <span id="slide-preview-cta" style="display:inline-block;padding:6px 14px;background:var(--primary-blue,#2563eb);color:#fff;border-radius:4px;font-size:0.75rem;font-weight:600;">/catalog</span>
-                                        </div>
+                                        <div id="slide-preview-title" style="font-size:1.15rem;font-weight:800;color:#fff;line-height:1.25;margin-bottom:8px;font-family:var(--font-heading,sans-serif);">Hero Title Text</div>
+                                        <div id="slide-preview-subtitle" style="font-size:0.78rem;color:rgba(255,255,255,0.75);line-height:1.5;margin-bottom:12px;">Subtitle description goes here.</div>
+                                        <div id="slide-preview-buttons" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+                                    </div>
+                                    <div id="slide-preview-media" style="position:relative;z-index:2;width:100%;height:100%;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;">
+                                        <img id="slide-preview-img" src="" alt="Slide preview" style="display:none;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:8px;">
                                     </div>
                                 </div>
                                 <p style="font-size:0.75rem;color:var(--text-muted);margin-top:6px;">Preview updates as you type.</p>
@@ -284,6 +319,169 @@
                     </div>
                 </div>
 
+                <!-- Tab: Services Manager -->
+                <div class="admin-tab-content" id="admin-tab-services">
+                    <div class="inventory-table-card">
+                        <div class="card-header-flex">
+                            <h3>Manage Website Services</h3>
+                            <p style="font-size:0.85rem; color:var(--text-muted); width:100%;">Add, edit, reorder, or show/hide technical services displayed on the shop home page.</p>
+                        </div>
+
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:32px; border-bottom:1px dashed var(--border-subtle); padding-bottom:32px;">
+                            <form id="admin-add-service-form" class="delivery-form" style="margin:0;">
+                                <input type="hidden" id="service-editing-name">
+                                <h4 class="specs-table-title" id="service-form-heading" style="margin-bottom:12px;">Add Service Card</h4>
+
+                                <div class="form-group">
+                                    <label for="service-title">Service Title *</label>
+                                    <input type="text" id="service-title" required placeholder="مثال: صيانة ودعم فني شامل" class="form-input">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="service-description">Description</label>
+                                    <textarea id="service-description" rows="3" placeholder="وصف مختصر للخدمة..." class="form-input"></textarea>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="service-features">Features <small style="color:var(--text-muted); font-weight:400;">(one feature per line)</small></label>
+                                    <textarea id="service-features" rows="4" placeholder="صيانة دورية وطارئة في موقع العميل&#10;فحص السيرفو والسبيندل ووحدات التحكم" class="form-input"></textarea>
+                                </div>
+
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                                    <div class="form-group">
+                                        <label for="service-icon-type">Icon Type</label>
+                                        <select id="service-icon-type" class="form-input">
+                                            <option value="صيانة ⚙">صيانة ⚙</option>
+                                            <option value="سن بنط 🔧">سن بنط 🔧</option>
+                                            <option value="هندسة 📐">هندسة 📐</option>
+                                            <option value="تركيب 🏭">تركيب 🏭</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="service-accent-color">Accent Color</label>
+                                        <select id="service-accent-color" class="form-input">
+                                            <option value="blue">Blue</option>
+                                            <option value="amber">Amber</option>
+                                            <option value="emerald">Emerald</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end;">
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label for="service-sequence">Sequence</label>
+                                        <input type="number" id="service-sequence" min="1" value="1" class="form-input">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0; display:flex; align-items:center; height:40px;">
+                                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0; font-weight:600;">
+                                            <input type="checkbox" id="service-is-active" checked style="width:16px; height:16px; accent-color:var(--primary-blue);">
+                                            <span>Active (Show on Shop)</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="form-group" id="adminServicePhonePicker" style="margin-top:12px;">
+                                    <label for="service-notify-phone">Notification WhatsApp Phone <small style="color:var(--text-muted); font-weight:400;">(optional — receives request alerts)</small></label>
+                                    <input type="tel" id="service-notify-phone" dir="ltr" placeholder="100 123 4567" class="form-input">
+                                </div>
+
+                                <div class="form-group" style="margin-top:12px;">
+                                    <label>Card Background Image <small style="color:var(--text-muted); font-weight:400;">(optional)</small></label>
+                                    <input type="hidden" id="service-image-url">
+                                    <div style="display:flex; align-items:center; gap:12px; padding:8px 12px; border:1px solid var(--border-subtle); border-radius:6px; background:var(--bg-card, #fff);">
+                                        <div style="width:56px; height:38px; border-radius:4px; overflow:hidden; background:var(--bg-subtle, #1e293b); display:flex; align-items:center; justify-content:center; border:1px solid var(--border-subtle); flex-shrink:0;">
+                                            <img id="service-selected-thumb" src="" alt="Thumbnail" style="width:100%; height:100%; object-fit:cover; display:none;">
+                                            <i data-lucide="image" id="service-selected-placeholder-icon" style="width:18px; height:18px; color:var(--text-muted);"></i>
+                                        </div>
+                                        <div style="flex:1; min-width:0;">
+                                            <div id="service-selected-name" style="font-size:0.85rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-main);">No image selected</div>
+                                            <div id="service-selected-path" style="font-size:0.75rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Choose from media library or upload</div>
+                                        </div>
+                                        <div style="display:flex; gap:6px; flex-shrink:0;">
+                                            <button type="button" class="btn btn-secondary btn-sm" id="open-service-image-picker-btn" style="display:flex; align-items:center; gap:6px; padding:6px 12px; font-weight:600;">
+                                                <i data-lucide="folder-open" style="width:14px; height:14px;"></i> Choose Image
+                                            </button>
+                                            <button type="button" class="btn btn-secondary btn-sm" id="clear-service-image-btn" style="display:none; color:#EF4444; padding:6px 8px;" title="Clear image">
+                                                <i data-lucide="x" style="width:14px; height:14px;"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+                                        <div>
+                                            <label for="service-image-fit" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:4px; display:block;">Image Fit</label>
+                                            <select id="service-image-fit" class="form-input" style="font-size:0.82rem; padding:6px 8px;">
+                                                <option value="contain" selected>Full Image (No Crop)</option>
+                                                <option value="cover">Fill Card (Cover)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="service-image-position" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:4px; display:block;">Image Position</label>
+                                            <select id="service-image-position" class="form-input" style="font-size:0.82rem; padding:6px 8px;">
+                                                <option value="auto" selected>Side (Opposite Text)</option>
+                                                <option value="center">Center</option>
+                                                <option value="top">Top</option>
+                                                <option value="bottom">Bottom</option>
+                                                <option value="left">Left</option>
+                                                <option value="right">Right</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; gap:8px; margin-top:16px;">
+                                    <button type="submit" id="service-submit-btn" class="btn btn-primary" style="flex:1;">
+                                        <i data-lucide="plus-circle" class="btn-icon"></i> Add Service
+                                    </button>
+                                    <button type="button" id="cancel-service-edit-btn" class="btn btn-secondary" style="display:none;">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </form>
+
+                            <!-- Live preview -->
+                            <div>
+                                <h4 class="specs-table-title" style="margin-bottom:12px;">Live Preview</h4>
+                                <div id="service-preview-wrap" dir="rtl" style="padding:18px; border-radius:12px; background:#f8fafc; border:1px solid var(--border-subtle);">
+                                    <div class="cnc-service-card" id="service-preview-card">
+                                        <div class="cnc-service-card-bg" id="service-preview-bg" style="display:none;"></div>
+                                        <div class="cnc-service-card-media" id="service-preview-media" style="display:none;">
+                                            <img class="cnc-service-card-img" id="service-preview-img" src="" alt="Service image preview">
+                                        </div>
+                                        <div class="cnc-service-card-body">
+                                            <div class="cnc-service-icon icon-blue" id="service-preview-icon">⚙</div>
+                                            <h3 id="service-preview-title">عنوان الخدمة</h3>
+                                            <p id="service-preview-description">وصف الخدمة يظهر هنا بالشكل الفعلي على المتجر.</p>
+                                            <ul class="cnc-service-list" id="service-preview-features">
+                                                <li>ميزة الخدمة الأولى</li>
+                                            </ul>
+                                        </div>
+                                        <button type="button" class="cnc-service-btn" disabled>اطلب الخدمة ←</button>
+                                    </div>
+                                </div>
+                                <p style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Preview updates as you type.</p>
+                            </div>
+                        </div>
+
+                        <h4 class="specs-table-title">Services Registry</h4>
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Seq</th>
+                                        <th>Icon / Color</th>
+                                        <th>Service &amp; Features</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-services-rows">
+                                    <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">Loading services…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
             </div><!-- /admin-main-content -->
         </div><!-- /admin-dashboard-container -->
 
@@ -370,6 +568,8 @@
     <script src="/assets/custom_webshop/js/page-admin.js?v={{ build_version }}"></script>
     <!-- Catalog filters controller -->
     <script src="/assets/custom_webshop/js/admin-catalog-filters.js?v={{ build_version }}"></script>
+    <!-- Services manager controller -->
+    <script src="/assets/custom_webshop/js/admin-services.js?v={{ build_version }}"></script>
 
 </body>
 </html>

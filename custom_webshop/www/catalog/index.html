@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ar">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +8,9 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap"
+        rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/assets/custom_webshop/css/shop.css?v={{ build_version }}">
@@ -20,19 +23,25 @@
         };
     </script>
 </head>
+
 <body>
 
     <!-- Top Bar -->
     <div class="top-bar">
         <div class="top-bar-container">
             <div class="top-bar-left">
-                <a href="https://www.instagram.com/cncleaderscuttingtools/" class="top-bar-link" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram icon-sm-fa"></i></a>
-                <a href="https://www.facebook.com/CncLeaders/" class="top-bar-link" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f icon-sm-fa"></i></a>
-                <a href="https://wa.me/201283229286" class="top-bar-link" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp icon-sm-fa"></i></a>
+                <a href="https://www.instagram.com/cncleaderscuttingtools/" class="top-bar-link" target="_blank"
+                    rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram icon-sm-fa"></i></a>
+                <a href="https://www.facebook.com/CncLeaders/" class="top-bar-link" target="_blank" rel="noopener"
+                    aria-label="Facebook"><i class="fa-brands fa-facebook-f icon-sm-fa"></i></a>
+                <a href="https://wa.me/201283229286" class="top-bar-link" target="_blank" rel="noopener"
+                    aria-label="WhatsApp"><i class="fa-brands fa-whatsapp icon-sm-fa"></i></a>
             </div>
             <div class="top-bar-right">
-                <a href="mailto:cncleaderssales@gmail.com" class="top-bar-contact"><i data-lucide="mail" class="icon-sm"></i> cncleaderssales@gmail.com</a>
-                <a href="tel:+201283229286" class="top-bar-contact"><i data-lucide="phone" class="icon-sm"></i> +201283229286</a>
+                <a href="mailto:cncleaderssales@gmail.com" class="top-bar-contact"><i data-lucide="mail"
+                        class="icon-sm"></i> cncleaderssales@gmail.com</a>
+                <a href="tel:+201283229286" class="top-bar-contact"><i data-lucide="phone" class="icon-sm"></i>
+                    +201283229286</a>
             </div>
         </div>
     </div>
@@ -43,6 +52,9 @@
             <ul class="nav-links">
                 <li><a href="/shop" class="nav-link" data-i18n="nav_home">Home</a></li>
                 <li><a href="/catalog" class="nav-link active" data-i18n="nav_catalog">All Products</a></li>
+                <li id="nav-services-item" {% if not has_active_services %}style="display:none;" {% endif %}><a
+                        href="/shop#services-section" class="nav-link" id="nav-services-link"
+                        data-i18n="nav_services">Our Services</a></li>
                 <li><a href="/orders" class="nav-link" data-i18n="nav_orders">Track Orders</a></li>
             </ul>
             <div class="nav-actions">
@@ -82,7 +94,8 @@
                 <aside class="catalog-sidebar" id="catalog-sidebar">
                     <div class="sidebar-header-mobile">
                         <h3 class="sidebar-title" data-i18n="filter_mobile_title">Filters</h3>
-                        <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" onclick="window.closeCatalogFilterModal()" aria-label="Close Filters">
+                        <button type="button" class="sidebar-close-btn" id="sidebar-close-btn"
+                            onclick="window.closeCatalogFilterModal()" aria-label="Close Filters">
                             <i data-lucide="x"></i>
                         </button>
                     </div>
@@ -94,7 +107,8 @@
                         </div>
                         <div class="filter-section-body">
                             <div class="search-input-wrapper">
-                                <input type="text" id="catalog-search" data-i18n-placeholder="filter_search_placeholder" placeholder="Search by model or spec..." class="search-input">
+                                <input type="text" id="catalog-search" data-i18n-placeholder="filter_search_placeholder"
+                                    placeholder="Search by model or spec..." class="search-input">
                                 <i data-lucide="search" class="search-icon"></i>
                             </div>
                         </div>
@@ -106,8 +120,11 @@
                     </div>
 
                     <div class="mobile-sidebar-footer">
-                        <button type="button" class="btn btn-primary btn-full" onclick="window.closeCatalogFilterModal()" data-i18n="btn_apply_filters">Show Results</button>
-                        <button type="button" class="btn btn-secondary btn-full" id="clear-filters-btn" data-i18n="btn_reset_filters">Reset Filters</button>
+                        <button type="button" class="btn btn-primary btn-full"
+                            onclick="window.closeCatalogFilterModal()" data-i18n="btn_apply_filters">Show
+                            Results</button>
+                        <button type="button" class="btn btn-secondary btn-full" id="clear-filters-btn"
+                            data-i18n="btn_reset_filters">Reset Filters</button>
                     </div>
                 </aside>
 
@@ -118,7 +135,8 @@
                         <button class="btn btn-secondary mobile-filter-btn" id="mobile-filter-btn">
                             <i data-lucide="sliders-horizontal" style="width:16px;height:16px;"></i>
                             <span data-i18n="filter_mobile_btn">Filter Products</span>
-                            <span class="active-filters-count-badge" id="active-filters-count-badge" style="display:none;">0</span>
+                            <span class="active-filters-count-badge" id="active-filters-count-badge"
+                                style="display:none;">0</span>
                         </button>
                     </div>
 
@@ -128,10 +146,26 @@
                             <div class="view-toggle-container" id="catalog-view-toggle">
                                 <div class="toggle-slider" id="toggle-slider"></div>
                                 <button class="toggle-btn active" id="grid-toggle-btn" title="Grid Layout">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <rect width="7" height="7" x="3" y="3" rx="1" />
+                                        <rect width="7" height="7" x="14" y="3" rx="1" />
+                                        <rect width="7" height="7" x="14" y="14" rx="1" />
+                                        <rect width="7" height="7" x="3" y="14" rx="1" />
+                                    </svg>
                                 </button>
                                 <button class="toggle-btn" id="list-toggle-btn" title="List Layout">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <line x1="8" x2="21" y1="6" y2="6" />
+                                        <line x1="8" x2="21" y1="12" y2="12" />
+                                        <line x1="8" x2="21" y1="18" y2="18" />
+                                        <line x1="3" x2="3.01" y1="6" y2="6" />
+                                        <line x1="3" x2="3.01" y1="12" y2="12" />
+                                        <line x1="3" x2="3.01" y1="18" y2="18" />
+                                    </svg>
                                 </button>
                             </div>
                             <div class="sort-selector-wrapper">
@@ -150,7 +184,8 @@
                     <div class="active-filter-chips" id="active-filter-chips" style="display:none;"></div>
 
                     <div class="product-grid" id="catalog-product-grid">
-                        <div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--text-muted);" data-i18n="loading">Loading...</div>
+                        <div style="grid-column:1/-1;text-align:center;padding:48px;color:var(--text-muted);"
+                            data-i18n="loading">Loading...</div>
                     </div>
 
                     <nav class="catalog-pagination" id="catalog-pagination" style="display:none;"></nav>
@@ -167,8 +202,10 @@
                     <span class="logo-accent">CNC</span>LEADERS
                 </a>
                 <div class="spec-block">
-                    <div class="spec-line-row"><span class="spec-label">TYPE</span><span class="spec-val">Manufacturer and Distributer</span></div>
-                    <div class="spec-line-row"><span class="spec-label">SHIPPING</span><span class="spec-val">Worldwide Dispatch</span></div>
+                    <div class="spec-line-row"><span class="spec-label">TYPE</span><span class="spec-val">Manufacturer
+                            and Distributer</span></div>
+                    <div class="spec-line-row"><span class="spec-label">SHIPPING</span><span class="spec-val">Worldwide
+                            Dispatch</span></div>
                 </div>
             </div>
 
@@ -191,8 +228,10 @@
                         <i data-lucide="headset" class="icon-sm" style="color: #3b82f6;"></i>
                         <span style="color: #cbd5e1;">Available 24/7 for Technical Support</span>
                     </div>
-                    <div class="ticker-box" style="color: #cbd5e1; border-color: rgba(59, 130, 246, 0.2); background: rgba(0, 0, 0, 0.2);">
-                        <a href="mailto:cncleaderssales@gmail.com" style="color:inherit;text-decoration:none;">cncleaderssales@gmail.com</a>
+                    <div class="ticker-box"
+                        style="color: #cbd5e1; border-color: rgba(59, 130, 246, 0.2); background: rgba(0, 0, 0, 0.2);">
+                        <a href="mailto:cncleaderssales@gmail.com"
+                            style="color:inherit;text-decoration:none;">cncleaderssales@gmail.com</a>
                     </div>
                     <ul class="support-phones">
                         <li><a href="tel:+201283229286">+201283229286</a></li>
@@ -224,9 +263,11 @@
         <div class="drawer-body" id="cart-drawer-body"></div>
         <div class="drawer-footer">
             <div class="drawer-summary">
-                <div class="drawer-summary-row"><span data-i18n="drawer_selected_items">Selected items (est.):</span><span id="drawer-subtotal">—</span></div>
+                <div class="drawer-summary-row"><span data-i18n="drawer_selected_items">Selected items
+                        (est.):</span><span id="drawer-subtotal">—</span></div>
             </div>
-            <a href="/cart" class="btn btn-primary btn-full center-text" id="drawer-checkout-btn" data-i18n="drawer_proceed">Proceed to Checkout</a>
+            <a href="/cart" class="btn btn-primary btn-full center-text" id="drawer-checkout-btn"
+                data-i18n="drawer_proceed">Proceed to Checkout</a>
         </div>
     </div>
 
@@ -235,4 +276,5 @@
     <script src="/assets/custom_webshop/js/store.js?v={{ build_version }}"></script>
     <script src="/assets/custom_webshop/js/page-catalog.js?v={{ build_version }}"></script>
 </body>
+
 </html>

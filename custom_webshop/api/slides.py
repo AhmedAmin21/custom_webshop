@@ -5,6 +5,8 @@ The shop page uses a single Website Slideshow named "CNCLeaders Hero".
 This module provides guest-accessible read and manager-restricted write endpoints.
 """
 
+import json
+
 import frappe
 from frappe import _
 
@@ -31,11 +33,60 @@ def _get_or_create_slideshow():
     return frappe.get_doc("Website Slideshow", SLIDESHOW_NAME)
 
 
+def _normalize_buttons(buttons):
+    """Normalize a list or JSON string of hero CTA buttons into [{label, url, style}]."""
+    if isinstance(buttons, str):
+        raw = buttons.strip()
+        if not raw:
+            return []
+        try:
+            buttons = json.loads(raw)
+        except Exception:
+            return []
+
+    if not isinstance(buttons, list):
+        return []
+
+    cleaned = []
+    for btn in buttons:
+        if not isinstance(btn, dict):
+            continue
+        label = (btn.get("label") or "").strip()
+        if not label:
+            continue
+        url = (btn.get("url") or "").strip() or "/catalog"
+        style = "secondary" if (btn.get("style") or "").strip().lower() == "secondary" else "primary"
+        cleaned.append({"label": label, "url": url, "style": style})
+    return cleaned
+
+
+def _read_slide_buttons(item):
+    """Return configured buttons list for a slide row, or None for legacy rows."""
+    raw = item.get("custom_buttons")
+    if raw is not None and str(raw).strip() != "":
+        return _normalize_buttons(raw)
+    return None
+
+
+VALID_IMAGE_FITS = {"cover", "contain"}
+VALID_IMAGE_POSITIONS = {"auto", "center", "top", "bottom", "left", "right"}
+
+
+def _normalize_image_fit(value):
+    val = (value or "").strip().lower()
+    return val if val in VALID_IMAGE_FITS else "contain"
+
+
+def _normalize_image_position(value):
+    val = (value or "").strip().lower()
+    return val if val in VALID_IMAGE_POSITIONS else "auto"
+
+
 @frappe.whitelist(allow_guest=True)
 def get_slides():
     """
     Return the list of hero slides as plain dicts.
-    Each dict has: eyebrow, title, subtitle, link, image, idx (sort order).
+    Each dict has: eyebrow, title, subtitle, link, buttons, image, image_fit, image_position, idx.
     """
     if not frappe.db.exists("Website Slideshow", SLIDESHOW_NAME):
         return []
@@ -43,20 +94,35 @@ def get_slides():
     doc = frappe.get_doc("Website Slideshow", SLIDESHOW_NAME)
     result = []
     for item in sorted(doc.slideshow_items or [], key=lambda x: x.idx):
+        buttons = _read_slide_buttons(item)
+        fallback_link = buttons[0]["url"] if buttons else (item.get("item_link") or "/catalog")
         result.append({
             "name": item.name,
             "idx": item.idx,
             "image": item.image or "",
+            "image_fit": _normalize_image_fit(item.get("custom_image_fit")),
+            "image_position": _normalize_image_position(item.get("custom_image_position")),
             "title": item.heading or "",
             "eyebrow": item.description or "",
             "subtitle": item.url or "",  # We repurpose the url field as subtitle storage
-            "link": item.get("item_link") or "/catalog",
+            "link": fallback_link,
+            "buttons": buttons,
         })
     return result
 
 
 @frappe.whitelist()
-def save_slide(eyebrow, title, subtitle, link="/catalog", image="", slide_name=None):
+def save_slide(
+    eyebrow,
+    title,
+    subtitle,
+    link="/catalog",
+    image="",
+    slide_name=None,
+    buttons=None,
+    image_fit=None,
+    image_position=None,
+):
     """
     Insert or update a single hero slide.
     Requires System Manager or Website Manager role.
@@ -64,7 +130,20 @@ def save_slide(eyebrow, title, subtitle, link="/catalog", image="", slide_name=N
     frappe.only_for(["System Manager", "Website Manager"])
 
     doc = _get_or_create_slideshow()
+    item_meta = frappe.get_meta("Website Slideshow Item")
+    has_custom_buttons = item_meta.has_field("custom_buttons")
+    has_item_link = item_meta.has_field("item_link")
+    has_image_fit = item_meta.has_field("custom_image_fit")
+    has_image_position = item_meta.has_field("custom_image_position")
 
+    clean_fit = _normalize_image_fit(image_fit) if image_fit is not None else None
+    clean_pos = _normalize_image_position(image_position) if image_position is not None else None
+
+    buttons_json = None
+    if buttons is not None:
+        buttons_json = json.dumps(_normalize_buttons(buttons), ensure_ascii=False)
+
+    saved_row = None
     if slide_name:
         # Update existing slide row
         for item in doc.slideshow_items:
@@ -73,9 +152,15 @@ def save_slide(eyebrow, title, subtitle, link="/catalog", image="", slide_name=N
                 item.description = eyebrow
                 item.url = subtitle
                 item.image = image
-                # item_link is a custom field we add if it exists, fallback to url
-                if hasattr(item, "item_link"):
+                if has_item_link:
                     item.item_link = link
+                if has_custom_buttons and buttons_json is not None:
+                    item.custom_buttons = buttons_json
+                if has_image_fit and clean_fit is not None:
+                    item.custom_image_fit = clean_fit
+                if has_image_position and clean_pos is not None:
+                    item.custom_image_position = clean_pos
+                saved_row = item
                 break
     else:
         # Append new slide
@@ -85,17 +170,25 @@ def save_slide(eyebrow, title, subtitle, link="/catalog", image="", slide_name=N
             "description": eyebrow,
             "url": subtitle,
         }
-        if hasattr(doc, "slideshow_items") and doc.slideshow_items:
-            # Check if item_link field exists on child doctype
-            sample = doc.slideshow_items[0]
-            if hasattr(sample, "item_link"):
-                new_item["item_link"] = link
-        doc.append("slideshow_items", new_item)
+        if has_item_link:
+            new_item["item_link"] = link
+        if has_custom_buttons and buttons_json is not None:
+            new_item["custom_buttons"] = buttons_json
+        if has_image_fit and clean_fit is not None:
+            new_item["custom_image_fit"] = clean_fit
+        if has_image_position and clean_pos is not None:
+            new_item["custom_image_position"] = clean_pos
+        saved_row = doc.append("slideshow_items", new_item)
 
     doc.flags.ignore_permissions = True
     doc.save()
-    frappe.db.commit()
-    return {"success": True, "message": _("Slide saved.")}
+    if not frappe.flags.in_test:
+        frappe.db.commit()
+    return {
+        "success": True,
+        "message": _("Slide saved."),
+        "slide_name": saved_row.name if saved_row else slide_name,
+    }
 
 
 @frappe.whitelist()
@@ -110,7 +203,8 @@ def delete_slide(slide_name):
     doc.slideshow_items = [item for item in doc.slideshow_items if item.name != slide_name]
     doc.flags.ignore_permissions = True
     doc.save()
-    frappe.db.commit()
+    if not frappe.flags.in_test:
+        frappe.db.commit()
     return {"success": True, "message": _("Slide deleted.")}
 
 
@@ -121,7 +215,6 @@ def reorder_slides(slide_names):
     Requires System Manager or Website Manager role.
     slide_names: JSON list of row names in desired order.
     """
-    import json
     frappe.only_for(["System Manager", "Website Manager"])
 
     if isinstance(slide_names, str):
@@ -137,7 +230,8 @@ def reorder_slides(slide_names):
     doc.slideshow_items.sort(key=lambda x: x.idx)
     doc.flags.ignore_permissions = True
     doc.save()
-    frappe.db.commit()
+    if not frappe.flags.in_test:
+        frappe.db.commit()
     return {"success": True, "message": _("Slides reordered.")}
 
 

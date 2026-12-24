@@ -1,0 +1,161 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-17 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "service_title",
+  "icon_type",
+  "accent_color",
+  "notify_phone",
+  "column_break_service",
+  "sequence",
+  "is_active",
+  "media_section",
+  "background_image",
+  "column_break_media",
+  "image_fit",
+  "image_position",
+  "details_section",
+  "description",
+  "features"
+ ],
+ "fields": [
+  {
+   "fieldname": "service_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Service Title",
+   "reqd": 1
+  },
+  {
+   "default": "صيانة ⚙",
+   "fieldname": "icon_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Icon Type",
+   "options": "صيانة ⚙\nسن بنط 🔧\nهندسة 📐\nتركيب 🏭"
+  },
+  {
+   "default": "blue",
+   "fieldname": "accent_color",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Accent Color",
+   "options": "blue\namber\nemerald"
+  },
+  {
+   "description": "WhatsApp number to notify when a visitor requests this service (e.g. 01012345678 or +201012345678).",
+   "fieldname": "notify_phone",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Notification WhatsApp Phone"
+  },
+  {
+   "fieldname": "column_break_service",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Sequence"
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "media_section",
+   "fieldtype": "Section Break",
+   "label": "Card Background Image"
+  },
+  {
+   "fieldname": "background_image",
+   "fieldtype": "Attach Image",
+   "label": "Background Image"
+  },
+  {
+   "fieldname": "column_break_media",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "contain",
+   "fieldname": "image_fit",
+   "fieldtype": "Select",
+   "label": "Image Fit",
+   "options": "contain\ncover"
+  },
+  {
+   "default": "auto",
+   "fieldname": "image_position",
+   "fieldtype": "Select",
+   "label": "Image Position",
+   "options": "auto\ncenter\ntop\nbottom\nleft\nright"
+  },
+  {
+   "fieldname": "details_section",
+   "fieldtype": "Section Break",
+   "label": "Service Details"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "description": "Enter one feature per line.",
+   "fieldname": "features",
+   "fieldtype": "Small Text",
+   "label": "Features"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-17 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "custom_webshop",
+ "name": "Webshop Service",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Website Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "quick_entry": 0,
+ "search_fields": "service_title,description",
+ "sort_field": "sequence",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "service_title",
+ "track_changes": 1
+}
+

@@ -15,12 +15,32 @@ Stamping the build on every asset URL makes each build a different URL,
 so the cache header goes back to being a help instead of a trap.
 """
 
+import os
 import frappe
 from frappe.utils import get_build_version
 
 
+_TRACKED_ASSETS = (
+	"css/shop.css",
+	"js/store.js",
+	"js/page-shop.js",
+	"js/page-admin.js",
+	"js/admin-services.js",
+)
+
+
+def _get_asset_stamp():
+	public_dir = frappe.get_app_path("custom_webshop", "public")
+	mtimes = [0]
+	for rel_path in _TRACKED_ASSETS:
+		full_path = os.path.join(public_dir, rel_path)
+		if os.path.exists(full_path):
+			mtimes.append(int(os.path.getmtime(full_path)))
+	return f"{get_build_version()}.{max(mtimes)}"
+
+
 def add_build_version(context):
-	"""Give every website page the current build stamp.
+	"""Give every website page the current build stamp and shared nav state.
 
 	Registered as `update_website_context`, so pages get it without each
 	one remembering to ask.
@@ -28,4 +48,10 @@ def add_build_version(context):
 	Args:
 		context: the website context being built.
 	"""
-	context.build_version = get_build_version()
+	context.build_version = _get_asset_stamp()
+	try:
+		context.has_active_services = bool(
+			frappe.db.exists("Webshop Service", {"is_active": 1})
+		)
+	except Exception:
+		context.has_active_services = False

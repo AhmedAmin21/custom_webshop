@@ -5,7 +5,7 @@
 
 const TRANSLATIONS = {
     en: {
-        nav_home: "Home", nav_catalog: "All Products", nav_orders: "Track Orders", nav_admin: "Admin Panel",
+        nav_home: "Home", nav_catalog: "All Products", nav_services: "Our Services", nav_orders: "Track Orders", nav_admin: "Admin Panel",
         home_shop_material: "Shop by Material", home_shop_material_sub: "Browse components by manufacturing material",
         material_wood: "Wood & MDF", material_acrylic: "Marble & Glass", material_metal: "Aluminum & Metals",
         material_all: "View all categories", home_shop_category: "Shop by Category",
@@ -199,7 +199,7 @@ const TRANSLATIONS = {
         btn_view_more_cutting_tools: "View More Cutting Tools"
     },
     ar: {
-        nav_home: "الرئيسية", nav_catalog: "جميع المنتجات", nav_orders: "تتبع الطلبات", nav_admin: "لوحة التحكم",
+        nav_home: "الرئيسية", nav_catalog: "جميع المنتجات", nav_services: "خدماتنا", nav_orders: "تتبع الطلبات", nav_admin: "لوحة التحكم",
         home_shop_material: "تسوق حسب خامة التشغيل", home_shop_material_sub: "تصفح المكونات حسب مادة التصنيع",
         material_wood: "الأخشاب و ال MDF", material_acrylic: "الرخام والزجاج", material_metal: "الألومنيوم والمعادن",
         material_all: "عرض كل التصنيفات", home_shop_category: "تسوق حسب الفئة",
@@ -1053,6 +1053,411 @@ const Store = {
         // Sync cart badge, and hand over any basket filled before signing in.
         this.updateCartBadge();
         this.mergeGuestCart();
+    },
+
+    _countryCache: {},
+
+    fetchPhoneCountries(lang) {
+        const useLang = lang || this.lang || "ar";
+        if (this._countryCache[useLang]) {
+            return Promise.resolve(this._countryCache[useLang]);
+        }
+        return this.call("custom_webshop.signup.countries.for_signup", { lang: useLang })
+            .then(data => {
+                const payload = {
+                    countries: Array.isArray(data?.countries) ? data.countries : [],
+                    defaultCode: (data?.default || "EG").toUpperCase(),
+                };
+                if (payload.countries.length) {
+                    this._countryCache[useLang] = payload;
+                }
+                return payload;
+            })
+            .catch(() => ({
+                countries: [{
+                    code: "EG",
+                    name: useLang === "ar" ? "مصر" : "Egypt",
+                    name_en: "Egypt",
+                    dial: "20",
+                    example: "100 123 4567",
+                    trunk: "0",
+                    lengths: [10],
+                    max_len: 10,
+                }],
+                defaultCode: "EG",
+            }));
+    },
+
+    initPhonePicker({ rootEl, inputEl, optional = false, onChange = null } = {}) {
+        if (!rootEl || !inputEl) return null;
+
+        rootEl.classList.add("cnc-phone-field");
+
+        const row = document.createElement("div");
+        row.className = "cnc-phone-row";
+
+        const countryBtn = document.createElement("button");
+        countryBtn.type = "button";
+        countryBtn.className = "cnc-country-btn";
+        countryBtn.setAttribute("aria-haspopup", "listbox");
+        countryBtn.setAttribute("aria-expanded", "false");
+        countryBtn.innerHTML = `<span class="cnc-country-code">EG</span><span class="cnc-country-dial">+20</span><span class="cnc-country-caret">▾</span>`;
+
+        const checkSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        checkSvg.setAttribute("class", "cnc-phone-ok");
+        checkSvg.setAttribute("viewBox", "0 0 24 24");
+        checkSvg.setAttribute("fill", "none");
+        checkSvg.setAttribute("stroke", "currentColor");
+        checkSvg.setAttribute("stroke-width", "3");
+        checkSvg.setAttribute("stroke-linecap", "round");
+        checkSvg.setAttribute("stroke-linejoin", "round");
+        checkSvg.setAttribute("aria-hidden", "true");
+        checkSvg.innerHTML = `<polyline points="20 6 9 17 4 12"></polyline>`;
+
+        const pop = document.createElement("div");
+        pop.className = "cnc-country-pop";
+        pop.setAttribute("role", "listbox");
+        pop.hidden = true;
+
+        const searchWrap = document.createElement("div");
+        searchWrap.className = "cnc-country-search-wrap";
+        const searchInput = document.createElement("input");
+        searchInput.type = "search";
+        searchInput.className = "cnc-country-search";
+        searchInput.placeholder = Store.lang === "ar" ? "ابحث بالدولة أو الكود..." : "Search country or +code...";
+        searchWrap.appendChild(searchInput);
+
+        const listEl = document.createElement("div");
+        listEl.className = "cnc-country-list";
+        const emptyEl = document.createElement("div");
+        emptyEl.className = "cnc-country-empty";
+        emptyEl.hidden = true;
+        emptyEl.textContent = Store.lang === "ar" ? "لا توجد دولة مطابقة." : "No matching country.";
+
+        pop.appendChild(searchWrap);
+        pop.appendChild(listEl);
+        pop.appendChild(emptyEl);
+
+        const noteEl = document.createElement("p");
+        noteEl.className = "cnc-phone-note";
+        noteEl.setAttribute("role", "status");
+        noteEl.setAttribute("aria-live", "polite");
+
+        inputEl.parentNode.insertBefore(row, inputEl);
+        row.appendChild(countryBtn);
+        row.appendChild(inputEl);
+        row.appendChild(checkSvg);
+        row.appendChild(pop);
+        rootEl.appendChild(noteEl);
+
+        inputEl.classList.add("cnc-phone-input");
+        inputEl.setAttribute("dir", "ltr");
+        inputEl.setAttribute("inputmode", "tel");
+        inputEl.removeAttribute("maxlength");
+
+        let countries = [{
+            code: "EG",
+            name: Store.lang === "ar" ? "مصر" : "Egypt",
+            name_en: "Egypt",
+            dial: "20",
+            example: "100 123 4567",
+            trunk: "0",
+            lengths: [10],
+            max_len: 10,
+        }];
+        let defaultCode = "EG";
+        let selectedCode = "EG";
+        let previousRaw = inputEl.value || "";
+
+        const getCountry = (code) => {
+            const target = (code || selectedCode || defaultCode).toUpperCase();
+            return countries.find(c => c.code === target) || countries[0];
+        };
+
+        const getRule = () => {
+            const c = getCountry();
+            return {
+                dial: c?.dial || "",
+                trunk: c?.trunk || "",
+                lengths: Array.isArray(c?.lengths) ? c.lengths : [],
+                max: c?.max_len || 0,
+            };
+        };
+
+        const dropLeadingDigits = (val, count) => {
+            let seen = 0;
+            let i = 0;
+            const text = String(val);
+            while (i < text.length && seen < count) {
+                if (text[i] >= "0" && text[i] <= "9") seen += 1;
+                i += 1;
+            }
+            return text.slice(i).replace(/^[\s\-()]+/, "");
+        };
+
+        const trimToDigits = (val, max) => {
+            let seen = 0;
+            let out = "";
+            for (const ch of String(val)) {
+                if (ch >= "0" && ch <= "9") {
+                    if (seen === max) break;
+                    seen += 1;
+                }
+                out += ch;
+            }
+            return out;
+        };
+
+        const stripPrefixes = (raw, rule) => {
+            let out = String(raw || "").trimStart();
+            if (out.startsWith("+") && rule.dial && out.slice(1).startsWith(rule.dial)) {
+                out = out.slice(1 + rule.dial.length).replace(/^\s+/, "");
+            } else if (out.startsWith("00") && rule.dial && out.slice(2).startsWith(rule.dial)) {
+                out = out.slice(2 + rule.dial.length).replace(/^\s+/, "");
+            }
+            if (rule.dial && rule.lengths.length) {
+                const digits = out.replace(/\D/g, "");
+                if (digits.startsWith(rule.dial)
+                    && !rule.lengths.includes(digits.length)
+                    && rule.lengths.includes(digits.length - rule.dial.length)) {
+                    out = dropLeadingDigits(out, rule.dial.length);
+                }
+            }
+            if (rule.trunk && out.startsWith(rule.trunk)
+                && out.replace(/\D/g, "").length > rule.trunk.length) {
+                out = out.slice(rule.trunk.length).replace(/^\s+/, "");
+            }
+            return out;
+        };
+
+        const getVerdict = (val) => {
+            const raw = String(val || "").trim();
+            const digits = raw.replace(/\D/g, "");
+            if (!digits) return "empty";
+            if (!/^\+?[\d\s().-]*$/.test(raw)) return "malformed";
+            const rule = getRule();
+            if (!rule.lengths.length) return digits.length >= 4 ? "ok" : "short";
+            if (rule.lengths.includes(digits.length)) return "ok";
+            return digits.length > rule.max ? "long" : "short";
+        };
+
+        const errorTextForVerdict = (verdict) => {
+            const c = getCountry();
+            const isAr = Store.lang === "ar";
+            if (verdict === "empty") {
+                return isAr ? "يرجى إدخال رقم الهاتف." : "Please enter a phone number.";
+            }
+            if (verdict === "malformed") {
+                const ex = c?.example || "100 123 4567";
+                return isAr ? `الرقم غير صحيح. مثال: ${ex}` : `Invalid phone number. Example: ${ex}`;
+            }
+            const rule = getRule();
+            if (rule.lengths.length) {
+                const have = inputEl.value.replace(/\D/g, "").length;
+                const need = rule.lengths.join(" / ");
+                return isAr
+                    ? `رقم الهاتف لـ ${c?.name || c?.code || ""} يجب أن يكون ${need} أرقام (الحالي ${have}).`
+                    : `Phone number for ${c?.name || c?.code || ""} needs ${need} digits (${have} typed).`;
+            }
+            return isAr ? "رقم الهاتف قصير جداً." : "Phone number is too short.";
+        };
+
+        const paintCountry = () => {
+            const c = getCountry();
+            countryBtn.querySelector(".cnc-country-code").textContent = c.code;
+            countryBtn.querySelector(".cnc-country-dial").textContent = `+${c.dial}`;
+            inputEl.placeholder = c.example || "100 123 4567";
+            listEl.querySelectorAll(".cnc-country-item").forEach(item => {
+                item.classList.toggle("is-selected", item.dataset.code === c.code);
+            });
+        };
+
+        const paintState = () => {
+            const verdict = getVerdict(inputEl.value);
+            row.classList.toggle("is-valid", verdict === "ok");
+            row.classList.toggle("is-invalid", verdict !== "ok" && verdict !== "empty");
+
+            if (verdict !== "ok" && verdict !== "empty") {
+                noteEl.textContent = errorTextForVerdict(verdict);
+                noteEl.classList.add("is-shown");
+            } else {
+                noteEl.textContent = "";
+                noteEl.classList.remove("is-shown");
+            }
+        };
+
+        const renderCountriesList = () => {
+            listEl.innerHTML = countries.map(c => `
+                <button type="button" class="cnc-country-item${c.code === selectedCode ? " is-selected" : ""}" data-code="${Store.escapeAttr(c.code)}">
+                    <span class="cnc-ci-code">${Store.escapeHtml(c.code)}</span>
+                    <span class="cnc-ci-name">${Store.escapeHtml(c.name)}</span>
+                    <span class="cnc-ci-dial" dir="ltr">+${Store.escapeHtml(c.dial)}</span>
+                </button>
+            `).join("");
+            searchInput.placeholder = Store.lang === "ar" ? "ابحث بالدولة أو الكود..." : "Search country or +code...";
+            emptyEl.textContent = Store.lang === "ar" ? "لا توجد دولة مطابقة." : "No matching country.";
+        };
+
+        const closePopup = () => {
+            pop.hidden = true;
+            countryBtn.setAttribute("aria-expanded", "false");
+        };
+
+        const openPopup = () => {
+            pop.hidden = false;
+            countryBtn.setAttribute("aria-expanded", "true");
+            searchInput.value = "";
+            listEl.querySelectorAll(".cnc-country-item").forEach(el => el.classList.remove("is-filtered"));
+            emptyEl.hidden = true;
+            searchInput.focus();
+        };
+
+        countryBtn.addEventListener("click", e => {
+            e.stopPropagation();
+            if (pop.hidden) openPopup();
+            else closePopup();
+        });
+
+        searchInput.addEventListener("input", () => {
+            const term = searchInput.value.trim().toLowerCase();
+            let shown = 0;
+            listEl.querySelectorAll(".cnc-country-item").forEach(item => {
+                const c = getCountry(item.dataset.code);
+                const hay = [c.name, c.name_en, c.code, c.dial, `+${c.dial}`].join(" ").toLowerCase();
+                const hit = !term || hay.includes(term);
+                item.classList.toggle("is-filtered", !hit);
+                if (hit) shown += 1;
+            });
+            emptyEl.hidden = shown > 0;
+        });
+
+        listEl.addEventListener("click", e => {
+            const item = e.target.closest(".cnc-country-item");
+            if (!item) return;
+            selectedCode = item.dataset.code;
+            closePopup();
+            paintCountry();
+            paintState();
+            inputEl.focus();
+            if (typeof onChange === "function") onChange();
+        });
+
+        document.addEventListener("click", e => {
+            if (!pop.hidden && !row.contains(e.target)) closePopup();
+        });
+
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape" && !pop.hidden) {
+                closePopup();
+                countryBtn.focus();
+            }
+        });
+
+        inputEl.addEventListener("input", () => {
+            const rule = getRule();
+            const before = inputEl.value;
+            const caret = inputEl.selectionStart;
+            const stripped = stripPrefixes(before, rule);
+            const frontRemoved = before.length - stripped.length;
+            const typingOneChar = before.length - previousRaw.length === 1;
+            let next = stripped;
+            if (rule.max && typingOneChar && next.replace(/\D/g, "").length > rule.max) {
+                next = trimToDigits(next, rule.max);
+            }
+            if (next !== before) {
+                inputEl.value = next;
+                const pos = Math.max(0, (caret || 0) - frontRemoved);
+                try { inputEl.setSelectionRange(pos, pos); } catch (_) {}
+            }
+            previousRaw = inputEl.value;
+            paintState();
+            if (typeof onChange === "function") onChange();
+        });
+
+        const loadCountries = (lang) => this.fetchPhoneCountries(lang).then(payload => {
+            if (payload.countries.length) {
+                countries = payload.countries;
+                defaultCode = payload.defaultCode || "EG";
+                if (!countries.some(c => c.code === selectedCode)) {
+                    selectedCode = defaultCode;
+                }
+                renderCountriesList();
+                paintCountry();
+                paintState();
+            }
+        });
+
+        renderCountriesList();
+        paintCountry();
+        const readyPromise = loadCountries(Store.lang);
+
+        const setFullPhone = (fullPhone) => {
+            const apply = () => {
+                const raw = String(fullPhone || "").trim();
+                if (!raw) {
+                    selectedCode = defaultCode;
+                    inputEl.value = "";
+                    previousRaw = "";
+                    paintCountry();
+                    paintState();
+                    return;
+                }
+                if (raw.startsWith("+")) {
+                    const digits = raw.slice(1).replace(/\D/g, "");
+                    const matches = countries
+                        .filter(c => c.dial && digits.startsWith(c.dial))
+                        .sort((a, b) => b.dial.length - a.dial.length);
+                    if (matches.length) {
+                        const pref = matches.find(c => c.code === defaultCode && digits.startsWith(c.dial)) || matches[0];
+                        selectedCode = pref.code;
+                    }
+                }
+                inputEl.value = stripPrefixes(raw, getRule());
+                previousRaw = inputEl.value;
+                paintCountry();
+                paintState();
+            };
+            readyPromise.then(apply);
+        };
+
+        return {
+            getCountry,
+            getCountryCode: () => getCountry().code,
+            getCountryName: () => getCountry().name_en || getCountry().name,
+            getRawValue: () => inputEl.value.trim(),
+            getFullValue: () => {
+                const raw = inputEl.value.trim();
+                if (!raw) return "";
+                const c = getCountry();
+                const digits = raw.replace(/\D/g, "");
+                if (!digits) return raw;
+                if (raw.startsWith("+")) return raw;
+                return c?.dial ? `+${c.dial}${digits}` : raw;
+            },
+            validate: () => {
+                const verdict = getVerdict(inputEl.value);
+                if (verdict === "empty") {
+                    if (optional) return { ok: true, message: "" };
+                    paintState();
+                    return { ok: false, message: errorTextForVerdict("empty") };
+                }
+                if (verdict !== "ok") {
+                    paintState();
+                    return { ok: false, message: errorTextForVerdict(verdict) };
+                }
+                return { ok: true, message: "" };
+            },
+            setFullPhone,
+            reset: () => {
+                selectedCode = defaultCode;
+                inputEl.value = "";
+                previousRaw = "";
+                closePopup();
+                paintCountry();
+                paintState();
+            },
+            refreshLanguage: (lang) => loadCountries(lang),
+        };
     }
 };
 

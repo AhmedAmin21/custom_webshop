@@ -145,11 +145,101 @@ SALES_ORDER_CUSTOM_FIELDS = {
 	]
 }
 
+SLIDESHOW_CUSTOM_FIELDS = {
+	"Website Slideshow Item": [
+		{
+			"fieldname": "custom_buttons",
+			"label": "Hero CTA Buttons (JSON)",
+			"fieldtype": "Small Text",
+			"insert_after": "url",
+			"description": "JSON list of CTA buttons [{label, url, style}] rendered on the shop hero slide.",
+		},
+		{
+			"fieldname": "custom_image_fit",
+			"label": "Hero Image Fit",
+			"fieldtype": "Data",
+			"insert_after": "custom_buttons",
+			"default": "contain",
+		},
+		{
+			"fieldname": "custom_image_position",
+			"label": "Hero Image Position",
+			"fieldtype": "Data",
+			"insert_after": "custom_image_fit",
+			"default": "auto",
+		},
+	]
+}
+
+LEAD_SERVICE_CUSTOM_FIELDS = {
+	"Lead": [
+		{
+			"fieldname": "custom_service_request_section",
+			"label": "Website Service Request",
+			"fieldtype": "Section Break",
+			"insert_after": "customer",
+			"depends_on": "eval:doc.custom_service_type",
+		},
+		{
+			"fieldname": "custom_service_type",
+			"label": "Requested Service",
+			"fieldtype": "Data",
+			"insert_after": "custom_service_request_section",
+			"read_only": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
+		},
+		{
+			"fieldname": "custom_request_time",
+			"label": "Request Time",
+			"fieldtype": "Datetime",
+			"insert_after": "custom_service_type",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "custom_service_details",
+			"label": "Request Details",
+			"fieldtype": "Small Text",
+			"insert_after": "custom_request_time",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "custom_service_col_break",
+			"fieldtype": "Column Break",
+			"insert_after": "custom_service_details",
+		},
+		{
+			"fieldname": "custom_is_existing_party",
+			"label": "Registered on System",
+			"fieldtype": "Check",
+			"insert_after": "custom_service_col_break",
+			"read_only": 1,
+			"in_list_view": 1,
+		},
+		{
+			"fieldname": "custom_registration_status",
+			"label": "System Status",
+			"fieldtype": "Data",
+			"insert_after": "custom_is_existing_party",
+			"read_only": 1,
+		},
+		{
+			"fieldname": "custom_linked_parties",
+			"label": "Linked Records (Customer / Supplier / Other)",
+			"fieldtype": "Small Text",
+			"insert_after": "custom_registration_status",
+			"read_only": 1,
+		},
+	]
+}
+
 CUSTOM_FIELDS = {
 	**SIGNUP_CUSTOM_FIELDS,
 	**WEBSHOP_SETTINGS_CUSTOM_FIELDS,
 	**SALES_ORDER_CUSTOM_FIELDS,
 	**QUOTATION_CUSTOM_FIELDS,
+	**SLIDESHOW_CUSTOM_FIELDS,
+	**LEAD_SERVICE_CUSTOM_FIELDS,
 }
 
 

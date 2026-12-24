@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="{{ session_user == 'Guest' and 'ar' or 'ar' }}">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,7 +9,9 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap"
+        rel="stylesheet">
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -27,19 +30,25 @@
         };
     </script>
 </head>
+
 <body>
 
     <!-- Top Bar -->
     <div class="top-bar">
         <div class="top-bar-container">
             <div class="top-bar-left">
-                <a href="https://www.instagram.com/cncleaderscuttingtools/" class="top-bar-link" target="_blank" rel="noopener" title="Instagram"><i class="fa-brands fa-instagram icon-sm-fa"></i></a>
-                <a href="https://www.facebook.com/CncLeaders/" class="top-bar-link" target="_blank" rel="noopener" title="Facebook"><i class="fa-brands fa-facebook-f icon-sm-fa"></i></a>
-                <a href="https://wa.me/201283229286" class="top-bar-link" target="_blank" rel="noopener" title="WhatsApp"><i class="fa-brands fa-whatsapp icon-sm-fa"></i></a>
+                <a href="https://www.instagram.com/cncleaderscuttingtools/" class="top-bar-link" target="_blank"
+                    rel="noopener" title="Instagram"><i class="fa-brands fa-instagram icon-sm-fa"></i></a>
+                <a href="https://www.facebook.com/CncLeaders/" class="top-bar-link" target="_blank" rel="noopener"
+                    title="Facebook"><i class="fa-brands fa-facebook-f icon-sm-fa"></i></a>
+                <a href="https://wa.me/201283229286" class="top-bar-link" target="_blank" rel="noopener"
+                    title="WhatsApp"><i class="fa-brands fa-whatsapp icon-sm-fa"></i></a>
             </div>
             <div class="top-bar-right">
-                <a href="mailto:cncleaderssales@gmail.com" class="top-bar-contact"><i data-lucide="mail" class="icon-sm"></i> <span>cncleaderssales@gmail.com</span></a>
-                <a href="tel:+201283229286" class="top-bar-contact"><i data-lucide="phone" class="icon-sm"></i> <span dir="ltr">+20 128 322 9286</span></a>
+                <a href="mailto:cncleaderssales@gmail.com" class="top-bar-contact"><i data-lucide="mail"
+                        class="icon-sm"></i> <span>cncleaderssales@gmail.com</span></a>
+                <a href="tel:+201283229286" class="top-bar-contact"><i data-lucide="phone" class="icon-sm"></i> <span
+                        dir="ltr">+20 128 322 9286</span></a>
             </div>
         </div>
     </div>
@@ -54,9 +63,13 @@
             <ul class="nav-links">
                 <li><a href="/shop" class="nav-link active" data-i18n="nav_home">Home</a></li>
                 <li><a href="/catalog" class="nav-link" data-i18n="nav_catalog">All Products</a></li>
+                <li id="nav-services-item" {% if not has_active_services %}style="display:none;" {% endif %}><a
+                        href="#services-section" class="nav-link" id="nav-services-link" data-i18n="nav_services">Our
+                        Services</a></li>
                 <li><a href="/orders" class="nav-link" data-i18n="nav_orders">Track Orders</a></li>
                 {% if not is_guest %}
-                <li><a href="/admin" class="nav-link" data-i18n="nav_admin" id="nav-admin-link" style="display:none;">Admin Panel</a></li>
+                <li><a href="/admin" class="nav-link" data-i18n="nav_admin" id="nav-admin-link"
+                        style="display:none;">Admin Panel</a></li>
                 {% endif %}
             </ul>
 
@@ -82,7 +95,8 @@
                     <i data-lucide="user"></i>
                 </a>
                 {% endif %}
-                <button class="nav-btn mobile-menu-btn" id="mobile-menu-btn" style="display:none;" aria-label="Toggle Menu">
+                <button class="nav-btn mobile-menu-btn" id="mobile-menu-btn" style="display:none;"
+                    aria-label="Toggle Menu">
                     <i data-lucide="menu" class="icon-menu"></i>
                     <i data-lucide="x" class="icon-x" style="display:none;"></i>
                 </button>
@@ -111,20 +125,26 @@
             <!-- Shop by Material Section -->
             <div class="section-container">
                 <div class="section-header" style="text-align: center;">
-                    <h2 class="section-title" data-i18n="home_shop_material" style="display: inline-block; border-bottom: 3px solid var(--accent-gold); padding-bottom: 8px;">Shop by Material</h2>
+                    <h2 class="section-title" data-i18n="home_shop_material"
+                        style="display: inline-block; border-bottom: 3px solid var(--accent-gold); padding-bottom: 8px;">
+                        Shop by Material</h2>
                 </div>
                 <div class="material-grid">
                     <a href="/catalog" class="material-card view-all-card">
                         <i data-lucide="layers" class="material-icon"></i>
                         <h3 data-i18n="material_all">View all categories</h3>
                     </a>
-                    <a href="/catalog?tool_families=EM,ALEM,ALV&materials=CM,C,HSS" class="material-card" style="background-image: url('/assets/custom_webshop/images/assets/Aluminum%20and%20metal.jpeg'); background-color: #2a2a2a;">
+                    <a href="/catalog?tool_families=EM,ALEM,ALV&materials=CM,C,HSS" class="material-card"
+                        style="background-image: url('/assets/custom_webshop/images/assets/Aluminum%20and%20metal.jpeg'); background-color: #2a2a2a;">
                         <h3 data-i18n="material_metal">Aluminum &amp; Metals</h3>
                     </a>
-                    <a href="/catalog?materials=M%26G" class="material-card" style="background-image: url('/assets/custom_webshop/images/assets/Marble%20and%20glass.jpeg'); background-color: #8a7a72;">
+                    <a href="/catalog?materials=M%26G" class="material-card"
+                        style="background-image: url('/assets/custom_webshop/images/assets/Marble%20and%20glass.jpeg'); background-color: #8a7a72;">
                         <h3 data-i18n="material_acrylic">Marble &amp; Glass</h3>
                     </a>
-                    <a href="/catalog?tool_families=EM,REM,SEM,TEM,RE,BN,TBN,BEM,V,BB&materials=HSS,C,CW,TCT" class="material-card" style="background-image: url('/assets/custom_webshop/images/assets/Wood%20and%20mdf.jpeg'); background-color: #5a3e28;">
+                    <a href="/catalog?tool_families=EM,REM,SEM,TEM,RE,BN,TBN,BEM,V,BB&materials=HSS,C,CW,TCT"
+                        class="material-card"
+                        style="background-image: url('/assets/custom_webshop/images/assets/Wood%20and%20mdf.jpeg'); background-color: #5a3e28;">
                         <h3 data-i18n="material_wood">Wood &amp; MDF</h3>
                     </a>
                 </div>
@@ -134,7 +154,8 @@
             <div class="section-container bg-mutes">
                 <div class="section-header">
                     <h2 class="section-title" data-i18n="home_shop_brand">Shop by Certified Brand</h2>
-                    <p class="section-subtitle" data-i18n="home_shop_brand_sub">Genuine mechanical components from authorized industrial manufacturers</p>
+                    <p class="section-subtitle" data-i18n="home_shop_brand_sub">Genuine mechanical components from
+                        authorized industrial manufacturers</p>
                 </div>
                 <div class="brand-marquee-wrapper" id="home-brand-marquee-container">
                     <div class="brand-marquee-track" id="home-brand-grid">
@@ -147,7 +168,8 @@
             <div class="section-container">
                 <div class="section-header">
                     <h2 class="section-title" data-i18n="home_shop_tool_family">Shop by Cutting Tools</h2>
-                    <p class="section-subtitle" data-i18n="home_shop_tool_family_sub">Browse products by cutting tools</p>
+                    <p class="section-subtitle" data-i18n="home_shop_tool_family_sub">Browse products by cutting tools
+                    </p>
                 </div>
                 <div id="home-category-carousels">
                     <!-- Populated by page-shop.js -->
@@ -158,17 +180,112 @@
             <div class="section-container bg-mutes" id="home-trending-section">
                 <div class="section-header">
                     <h2 class="section-title" data-i18n="home_trending">Trending Equipment</h2>
-                    <p class="section-subtitle" data-i18n="home_trending_sub">Most demanded components based on active CNC machining workshop configurations</p>
+                    <p class="section-subtitle" data-i18n="home_trending_sub">Most demanded components based on active
+                        CNC machining workshop configurations</p>
                 </div>
                 <div class="featured-grid" id="home-trending-grid">
                     <!-- Populated by page-shop.js -->
                 </div>
             </div>
 
+            <!-- Dynamic Technical Services Section -->
+            <section id="services-section" style="display:none;">
+                <div class="cnc-services-container">
+                    <div class="cnc-services-header">
+                        <span class="cnc-services-badge">خدمات صناعية متكاملة</span>
+                        <h2 class="cnc-services-title">خدمات CNCLeaders الفنية والصناعية</h2>
+                        <p class="cnc-services-subtitle">
+                            نقدم حلولاً متكاملة لدعم الورش والمصانع، بدءاً من صيانة الماكينات وحتى سنّ وإعادة تأهيل
+                            أدوات
+                            القطع بدقة عالية.
+                        </p>
+                    </div>
+                    <div class="cnc-services-grid" id="services-grid">
+                        <!-- Populated dynamically by page-shop.js from Webshop Service -->
+                    </div>
+                </div>
+            </section>
+
         </section>
 
-
     </main>
+
+    <!-- Service Request Modal -->
+    <div id="serviceModal" class="cnc-modal-backdrop" role="dialog" aria-modal="true"
+        aria-labelledby="service-modal-title">
+        <div class="cnc-modal-box">
+            <div class="cnc-modal-header">
+                <div>
+                    <h3 id="service-modal-title">طلب خدمة فنية / صيانة</h3>
+                    <p>سيتواصل معك فريق CNCLeaders في اقرب وقت ممكن</p>
+                </div>
+                <button type="button" class="cnc-close-btn" id="close-service-modal-btn" aria-label="إغلاق">✕</button>
+            </div>
+
+            <form id="serviceRequestForm" class="cnc-modal-body">
+                <div class="cnc-form-group">
+                    <label for="serviceTypeInput">نوع الخدمة المطلوبة</label>
+                    <select id="serviceTypeInput" name="service_type" class="cnc-select" required>
+                        <!-- Populated dynamically from active Webshop Service records -->
+                    </select>
+                </div>
+
+                <div class="cnc-form-group">
+                    <label>صفة مقدم الطلب</label>
+                    <div class="cnc-requester-toggle" id="serviceRequesterType">
+                        <label class="cnc-requester-pill is-selected">
+                            <input type="radio" name="requester_type" value="individual" checked>
+                            <span>فردي</span>
+                        </label>
+                        <label class="cnc-requester-pill">
+                            <input type="radio" name="requester_type" value="company">
+                            <span>تابع لشركة / مصنع</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="cnc-form-group" id="serviceCompanyGroup" style="display:none;">
+                    <label for="customerCompanyInput">اسم الشركة / المصنع *</label>
+                    <input type="text" id="customerCompanyInput" name="company_name" class="cnc-input"
+                        placeholder="مثال: مصنع النخبة للأخشاب والـ CNC">
+                </div>
+
+                <div class="cnc-form-row">
+                    <div class="cnc-form-group">
+                        <label for="customerNameInput" id="customerNameLabel">الاسم الثلاثي *</label>
+                        <input type="text" id="customerNameInput" name="customer_name" class="cnc-input"
+                            placeholder="مثال: أحمد صبري أمين" required>
+                    </div>
+                    <div class="cnc-form-group" id="servicePhonePicker">
+                        <label for="customerPhoneInput">رقم الهاتف / واتساب *</label>
+                        <input type="tel" id="customerPhoneInput" name="customer_phone" class="cnc-input"
+                            placeholder="100 123 4567" dir="ltr" style="text-align: left;" required>
+                    </div>
+                </div>
+
+                <div class="cnc-form-group">
+                    <label for="serviceDetailsInput">تفاصيل الماكينة أو أدوات القطع (اختياري)</label>
+                    <textarea id="serviceDetailsInput" name="details" rows="3" class="cnc-textarea"
+                        placeholder="اكتب نوع الماكينة، العطل، أو عدد ومقاسات البنط المطلوب سنّها..."></textarea>
+                </div>
+
+                <div id="serviceConfirmBox" class="cnc-confirm-box" style="display:none;">
+                    <p id="serviceConfirmText" class="cnc-confirm-text"></p>
+                    <div class="cnc-confirm-actions">
+                        <button type="button" id="serviceConfirmExistingBtn" class="cnc-confirm-btn-yes"></button>
+                        <button type="button" id="serviceConfirmTypedBtn" class="cnc-confirm-btn-no"></button>
+                    </div>
+                </div>
+
+                <div id="formStatusMessage" class="cnc-status-msg"></div>
+
+                <div class="cnc-modal-actions">
+                    <button type="submit" id="submitServiceBtn" class="cnc-submit-btn">إرسال طلب الخدمة</button>
+                    <button type="button" class="cnc-cancel-btn" id="cancel-service-modal-btn">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Blueprint Engineering Footer -->
     <footer class="app-footer blueprint-footer">
@@ -178,8 +295,10 @@
                     <span class="logo-accent">CNC</span>LEADERS
                 </a>
                 <div class="spec-block">
-                    <div class="spec-line-row"><span class="spec-label">TYPE</span><span class="spec-val">Manufacturer and Distributer</span></div>
-                    <div class="spec-line-row"><span class="spec-label">SHIPPING</span><span class="spec-val">Worldwide Dispatch</span></div>
+                    <div class="spec-line-row"><span class="spec-label">TYPE</span><span class="spec-val">Manufacturer
+                            and Distributer</span></div>
+                    <div class="spec-line-row"><span class="spec-label">SHIPPING</span><span class="spec-val">Worldwide
+                            Dispatch</span></div>
                 </div>
             </div>
 
@@ -202,8 +321,10 @@
                         <i data-lucide="headset" class="icon-sm" style="color: #3b82f6;"></i>
                         <span style="color: #cbd5e1;">Available 24/7 for Technical Support</span>
                     </div>
-                    <div class="ticker-box" style="color: #cbd5e1; border-color: rgba(59, 130, 246, 0.2); background: rgba(0, 0, 0, 0.2);">
-                        <a href="mailto:cncleaderssales@gmail.com" style="color:inherit;text-decoration:none;">cncleaderssales@gmail.com</a>
+                    <div class="ticker-box"
+                        style="color: #cbd5e1; border-color: rgba(59, 130, 246, 0.2); background: rgba(0, 0, 0, 0.2);">
+                        <a href="mailto:cncleaderssales@gmail.com"
+                            style="color:inherit;text-decoration:none;">cncleaderssales@gmail.com</a>
                     </div>
                     <ul class="support-phones">
                         <li><a href="tel:+201283229286">+201283229286</a></li>
@@ -244,7 +365,8 @@
                     <span id="drawer-subtotal">—</span>
                 </div>
             </div>
-            <a href="/cart" class="btn btn-primary btn-full center-text" id="drawer-checkout-btn" data-i18n="drawer_proceed">Proceed to Checkout</a>
+            <a href="/cart" class="btn btn-primary btn-full center-text" id="drawer-checkout-btn"
+                data-i18n="drawer_proceed">Proceed to Checkout</a>
         </div>
     </div>
 
@@ -258,4 +380,5 @@
     <script src="/assets/custom_webshop/js/page-shop.js?v={{ build_version }}"></script>
 
 </body>
+
 </html>

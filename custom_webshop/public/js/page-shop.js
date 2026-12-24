@@ -16,14 +16,18 @@ const DEFAULT_SLIDES_EN = [
         title: "Industrial Components Built for Micro-Tolerance Performance",
         subtitle: "Direct distributor of solid carbide cutting tools, high-torque spindle systems, and precision motion components.",
         link: "/catalog",
-        image: "/assets/custom_webshop/images/assets/Aluminum%20and%20metal.jpeg"
+        image: "/assets/custom_webshop/images/assets/Aluminum%20and%20metal.jpeg",
+        image_fit: "cover",
+        image_position: "center"
     },
     {
         eyebrow: "HIGH-PERFORMANCE TOOLING",
         title: "Solid Carbide Spiral End Mills & Router Bits",
         subtitle: "AlTiN nano-coated 1-flute to 4-flute cutting tools for aluminum, wood, acrylic, and composite materials.",
         link: "/catalog?tool_families=SEM,EM,FEM",
-        image: "/assets/custom_webshop/images/assets/Wood%20and%20mdf.jpeg"
+        image: "/assets/custom_webshop/images/assets/Wood%20and%20mdf.jpeg",
+        image_fit: "cover",
+        image_position: "center"
     }
 ];
 
@@ -33,14 +37,18 @@ const DEFAULT_SLIDES_AR = [
         title: "أدوات قطع ومكونات صناعية مصممة لأعلى كفاءة تشغيل",
         subtitle: "الموزع المعتمد لبنط الراوتر الكاربيد، أدوات التفريز، ومستلزمات ماكينات الـ CNC ذات الجودة العالية.",
         link: "/catalog",
-        image: "/assets/custom_webshop/images/assets/Aluminum%20and%20metal.jpeg"
+        image: "/assets/custom_webshop/images/assets/Aluminum%20and%20metal.jpeg",
+        image_fit: "cover",
+        image_position: "center"
     },
     {
         eyebrow: "أدوات قطع كاربيد متطورة",
         title: "بنط تفريز وأدوات توجيه كاربيد عالية التحمل",
         subtitle: "تشكيلة واسعة من بنط الألومنيوم والأخشاب والرخام بمختلف الأقطار والمواصفات المعتمدة.",
         link: "/catalog?tool_families=SEM,EM,FEM",
-        image: "/assets/custom_webshop/images/assets/Wood%20and%20mdf.jpeg"
+        image: "/assets/custom_webshop/images/assets/Wood%20and%20mdf.jpeg",
+        image_fit: "cover",
+        image_position: "center"
     }
 ];
 
@@ -130,16 +138,16 @@ function initToolpathCanvas() {
     animFrameId = requestAnimationFrame(animate);
 }
 
-function updateFloatingGCode(x, y) {
-    const activeSlide = document.querySelector(".hero-slide.active");
-    if (!activeSlide) return;
-    const banner = activeSlide.querySelector(".gcode-scroll");
-    if (!banner) return;
-    const mmX = (x / 2).toFixed(2);
-    const mmY = (y / 2).toFixed(2);
-    const feed = (1000 + Math.random() * 500).toFixed(0);
-    banner.innerHTML = `<span>G90 G21 G17 G94</span><span style="color:white;">G01 X${mmX} Y${mmY} F${feed}</span><span>M03 S18000</span><span>X${(x/3).toFixed(2)} Y${(y/3).toFixed(2)}</span>`;
-}
+// function updateFloatingGCode(x, y) {
+//     const activeSlide = document.querySelector(".hero-slide.active");
+//     if (!activeSlide) return;
+//     const banner = activeSlide.querySelector(".gcode-scroll");
+//     if (!banner) return;
+//     const mmX = (x / 2).toFixed(2);
+//     const mmY = (y / 2).toFixed(2);
+//     const feed = (1000 + Math.random() * 500).toFixed(0);
+//     banner.innerHTML = `<span>G90 G21 G17 G94</span><span style="color:white;">G01 X${mmX} Y${mmY} F${feed}</span><span>M03 S18000</span><span>X${(x / 3).toFixed(2)} Y${(y / 3).toFixed(2)}</span>`;
+// }
 
 /* ── Typewriter effect ───────────────────────────────────────────────────── */
 function triggerTypewriterForSlide(slide) {
@@ -177,6 +185,10 @@ function clearTypewriterForSlide(slide) {
 }
 
 /* ── Hero Slides ─────────────────────────────────────────────────────────── */
+function getActiveSlides() {
+    return (slides && slides.length) ? slides : getDefaultSlides();
+}
+
 function renderHeroSlides() {
     const wrapper = document.getElementById("hero-slides-wrapper");
     const dotsContainer = document.getElementById("hero-slide-dots");
@@ -188,26 +200,54 @@ function renderHeroSlides() {
     wrapper.innerHTML = "";
     dotsContainer.innerHTML = "";
 
-    const activeSlides = (slides && slides.length) ? slides : getDefaultSlides();
+    const activeSlides = getActiveSlides();
     if (currentSlideIndex >= activeSlides.length) currentSlideIndex = 0;
 
     activeSlides.forEach((slide, idx) => {
         const slideDiv = document.createElement("div");
         slideDiv.className = `hero-slide ${idx === currentSlideIndex ? "active" : ""}`;
         const subtitleHTML = (slide.subtitle || "").split(" ")
-            .map((w, i) => `<span class="reveal-word" style="animation-delay:${i * 0.04}s">${w}</span>`)
+            .map((w, i) => `<span class="reveal-word" style="animation-delay:${i * 0.04}s">${Store.escapeHtml(w)}</span>`)
             .join(" ");
+
+        const buttonsHTML = Array.isArray(slide.buttons)
+            ? slide.buttons
+                .filter(b => b && (b.label || "").trim())
+                .map(b => {
+                    const cls = b.style === "secondary" ? "btn btn-secondary" : "btn btn-primary";
+                    const href = Store.escapeHtml(b.url || "/catalog");
+                    const label = Store.escapeHtml(b.label);
+                    return `<a href="${href}" class="${cls}">${label}</a>`;
+                })
+                .join("")
+            : `
+                <a href="${Store.escapeHtml(slide.link || "/catalog")}" class="btn btn-primary">${Store.t("home_hero_browse")}</a>
+                <a href="#" class="btn btn-secondary">${Store.t("home_hero_catalog")}</a>
+            `;
+
+        const isContain = slide.image_fit === "contain";
+        const validPositions = ["auto", "center", "top", "bottom", "left", "right"];
+        const pos = validPositions.includes(slide.image_position)
+            ? slide.image_position
+            : (isContain ? "auto" : "center");
+        const safeImg = Store.escapeHtml(slide.image || "");
+
+        slideDiv.className = `hero-slide ${isContain ? `hero-slide--contain hero-slide--pos-${pos}` : ""} ${idx === currentSlideIndex ? "active" : ""}`;
+
+        const bgOrMediaHTML = isContain
+            ? (safeImg
+                ? `<div class="hero-slide-media"><img class="hero-slide-img" src="${safeImg}" alt="${Store.escapeHtml(slide.title || "Hero slide")}"></div>`
+                : "")
+            : `<div class="hero-slide-bg hero-slide-bg--pos-${pos}" style="background-image:url('${safeImg}');"></div>`;
+
         slideDiv.innerHTML = `
-            <div class="hero-slide-bg" style="background-image:url('${slide.image}');"></div>
+            ${bgOrMediaHTML}
             <div class="hero-slide-content">
-                <span class="hero-eyebrow">${slide.eyebrow || ""}</span>
+                <span class="hero-eyebrow">${Store.escapeHtml(slide.eyebrow || "")}</span>
                 <h1 class="hero-title" data-title="${(slide.title || "").replace(/"/g, "&quot;")}"></h1>
                 <p class="hero-subtitle">${subtitleHTML}</p>
-                <div class="hero-actions">
-                    <a href="${slide.link || "/catalog"}" class="btn btn-primary">${Store.t("home_hero_browse")}</a>
-                    <a href="#" class="btn btn-secondary">${Store.t("home_hero_catalog")}</a>
-                </div>
-                <div class="gcode-scroll"></div>
+                ${buttonsHTML ? `<div class="hero-actions">${buttonsHTML}</div>` : ""}
+                
             </div>`;
         wrapper.appendChild(slideDiv);
 
@@ -225,7 +265,7 @@ function renderHeroSlides() {
 }
 
 function goToSlide(index) {
-    const activeSlides = (slides && slides.length) ? slides : getDefaultSlides();
+    const activeSlides = getActiveSlides();
     if (index < 0) index = activeSlides.length - 1;
     if (index >= activeSlides.length) index = 0;
     currentSlideIndex = index;
@@ -240,9 +280,9 @@ function goToSlide(index) {
 
 function startSlideshowRotation() {
     stopSlideshowRotation();
-    const activeSlides = (slides && slides.length) ? slides : getDefaultSlides();
+    const activeSlides = getActiveSlides();
     if (activeSlides.length <= 1) return;
-    slideshowTimer = setInterval(() => goToSlide(currentSlideIndex + 1), 5000);
+    slideshowTimer = setInterval(() => goToSlide(currentSlideIndex + 1), 3000);
 }
 
 function stopSlideshowRotation() {
@@ -285,7 +325,7 @@ function buildProductCard(item, badge = "") {
 }
 
 /* ── Add to cart (calls ERPNext update_cart override) ────────────────────── */
-window.addToCartItem = function(itemCode) {
+window.addToCartItem = function (itemCode) {
     // No account needed to fill a basket. Store.addToCart puts a guest's
     // in this browser and a signed-in visitor's on the server; the ask to
     // sign up comes at the full order form, not here.
@@ -298,7 +338,7 @@ window.addToCartItem = function(itemCode) {
 
 /* Load brands from dedicated API and render brand marquee cards */
 function loadBrands() {
-    Store.call("custom_webshop.api.catalog.get_display_brands")
+    return Store.call("custom_webshop.api.catalog.get_display_brands")
         .then(brands => {
             const brandGrid = document.getElementById("home-brand-grid");
             const container = document.getElementById("home-brand-marquee-container");
@@ -330,7 +370,7 @@ function loadBrands() {
             }).join("");
             if (window.lucide) lucide.createIcons({ nodes: [brandGrid] });
         })
-        .catch(() => {});
+        .catch(() => { });
 }
 
 /* ── Tool Family Progressive Carousel Loading ──────────────────────────── */
@@ -459,7 +499,7 @@ function processToolFamilyBatch(container, batch, gen) {
         });
     });
 
-    Promise.allSettled(requests).then(() => {
+    return Promise.allSettled(requests).then(() => {
         if (gen !== tfGeneration) return;
         isLoadingTfBatch = false;
         updateViewMoreButton(container, gen);
@@ -471,8 +511,8 @@ function processToolFamilyBatch(container, batch, gen) {
 }
 
 function loadNextToolFamilyBatch(container, gen) {
-    if (isLoadingTfBatch || gen !== tfGeneration) return;
-    if (pendingFamilies.length === 0 && failedFamilies.length === 0) return;
+    if (isLoadingTfBatch || gen !== tfGeneration) return Promise.resolve();
+    if (pendingFamilies.length === 0 && failedFamilies.length === 0) return Promise.resolve();
 
     isLoadingTfBatch = true;
     const btn = document.getElementById("view-more-families-btn");
@@ -489,13 +529,13 @@ function loadNextToolFamilyBatch(container, gen) {
         batch.push(pendingFamilies.shift());
     }
 
-    processToolFamilyBatch(container, batch, gen);
+    return processToolFamilyBatch(container, batch, gen);
 }
 
 /* Load tool-family carousels: one carousel per tool family (SEM, FEM, …) */
 function loadToolFamilyCarousels() {
     const container = document.getElementById("home-category-carousels");
-    if (!container) return;
+    if (!container) return Promise.resolve();
 
     tfGeneration++;
     const currentGen = tfGeneration;
@@ -505,7 +545,7 @@ function loadToolFamilyCarousels() {
     renderedFamilyCount = 0;
     container.innerHTML = "";
 
-    Store.call("custom_webshop.api.catalog.get_display_tool_families")
+    return Store.call("custom_webshop.api.catalog.get_display_tool_families")
         .then(families => {
             if (currentGen !== tfGeneration) return;
             if (!families || !families.length) {
@@ -514,7 +554,7 @@ function loadToolFamilyCarousels() {
             }
 
             pendingFamilies = [...families];
-            loadNextToolFamilyBatch(container, currentGen);
+            return loadNextToolFamilyBatch(container, currentGen);
         })
         .catch(() => {
             if (currentGen !== tfGeneration) return;
@@ -522,7 +562,7 @@ function loadToolFamilyCarousels() {
         });
 }
 
-window.scrollCarousel = function(safeId, dir) {
+window.scrollCarousel = function (safeId, dir) {
     const track = document.getElementById(`carousel-track-${safeId}`);
     if (!track) return;
     const scrollAmount = dir * 320;
@@ -537,6 +577,340 @@ function renderTrendingGrid(products) {
     const top = products.slice(0, 6);
     grid.innerHTML = top.map(p => buildProductCard(p, "TRENDING")).join("");
     if (window.lucide) lucide.createIcons({ nodes: [grid] });
+}
+
+/* ── Technical Services Section & Modal ──────────────────────────────────── */
+const SERVICE_ICON_GLYPHS = {
+    "صيانة ⚙": "⚙",
+    "سن بنط 🔧": "🔧",
+    "هندسة 📐": "📐",
+    "تركيب 🏭": "🏭",
+};
+
+function countServiceNameParts(raw) {
+    return String(raw || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(" ")
+        .filter(token => /\p{L}/u.test(token)).length;
+}
+
+function syncServiceRequesterTypeUI() {
+    const selected = document.querySelector('#serviceRequestForm input[name="requester_type"]:checked');
+    const isCompany = selected?.value === "company";
+    const companyGroup = document.getElementById("serviceCompanyGroup");
+    const companyInput = document.getElementById("customerCompanyInput");
+    const nameLabel = document.getElementById("customerNameLabel");
+
+    document.querySelectorAll("#serviceRequesterType .cnc-requester-pill").forEach(pill => {
+        const radio = pill.querySelector('input[type="radio"]');
+        pill.classList.toggle("is-selected", Boolean(radio && radio.checked));
+    });
+
+    if (companyGroup) {
+        companyGroup.style.display = isCompany ? "" : "none";
+    }
+    if (companyInput) {
+        companyInput.required = isCompany;
+        if (!isCompany) companyInput.value = "";
+    }
+    if (nameLabel) {
+        nameLabel.textContent = isCompany ? "اسم المسؤول الثلاثي *" : "الاسم الثلاثي *";
+    }
+}
+
+function hideServiceConfirmation() {
+    const confirmBox = document.getElementById("serviceConfirmBox");
+    if (confirmBox) confirmBox.style.display = "none";
+}
+
+function openServiceModal(selectedService = "") {
+    const modal = document.getElementById("serviceModal");
+    const typeSelect = document.getElementById("serviceTypeInput");
+    const statusEl = document.getElementById("formStatusMessage");
+    if (!modal) return;
+
+    if (selectedService && typeSelect) {
+        typeSelect.value = selectedService;
+    }
+    if (statusEl) {
+        statusEl.className = "cnc-status-msg";
+        statusEl.textContent = "";
+    }
+    syncServiceRequesterTypeUI();
+    hideServiceConfirmation();
+    modal.classList.add("is-open");
+}
+
+function closeServiceModal() {
+    hideServiceConfirmation();
+    document.getElementById("serviceModal")?.classList.remove("is-open");
+}
+
+function renderServicesSection(servicesList) {
+    const section = document.getElementById("services-section");
+    const grid = document.getElementById("services-grid");
+    const typeSelect = document.getElementById("serviceTypeInput");
+    const navServicesItem = document.getElementById("nav-services-item");
+    if (!section || !grid) return;
+
+    const hasServices = Array.isArray(servicesList) && servicesList.length > 0;
+    if (navServicesItem) {
+        navServicesItem.style.display = hasServices ? "" : "none";
+    }
+
+    if (!hasServices) {
+        grid.innerHTML = "";
+        section.style.display = "none";
+        if (typeSelect) typeSelect.innerHTML = "";
+        return;
+    }
+
+    section.style.display = "";
+    grid.innerHTML = servicesList.map(srv => {
+        const title = Store.escapeHtml(srv.service_title || "");
+        const desc = Store.escapeHtml(srv.description || "");
+        const color = ["blue", "amber", "emerald"].includes(srv.accent_color) ? srv.accent_color : "blue";
+        const glyph = Store.escapeHtml(srv.icon_glyph || SERVICE_ICON_GLYPHS[srv.icon_type] || "⚙");
+        const features = Array.isArray(srv.features) ? srv.features : [];
+        const featuresHTML = features.length
+            ? `<ul class="cnc-service-list">${features.map(f => `<li>${Store.escapeHtml(f)}</li>`).join("")}</ul>`
+            : "";
+
+        const bgImg = (srv.background_image || "").trim();
+        const safeImg = Store.escapeHtml(bgImg);
+        const fit = srv.image_fit === "cover" ? "cover" : "contain";
+        const validPositions = ["auto", "center", "top", "bottom", "left", "right"];
+        const pos = validPositions.includes(srv.image_position) ? srv.image_position : "auto";
+        const cardClasses = bgImg
+            ? `cnc-service-card has-bg-image cnc-service-card--${fit} cnc-service-card--pos-${pos}`
+            : "cnc-service-card";
+        const mediaHTML = bgImg
+            ? (fit === "cover"
+                ? `<div class="cnc-service-card-bg" style="background-image:url('${safeImg}');"></div>`
+                : `<div class="cnc-service-card-media"><img class="cnc-service-card-img" src="${safeImg}" alt="${title}"></div>`)
+            : "";
+
+        return `
+            <div class="${cardClasses}">
+                ${mediaHTML}
+                <div class="cnc-service-card-body">
+                    <div class="cnc-service-icon icon-${color}">${glyph}</div>
+                    <h3>${title}</h3>
+                    ${desc ? `<p>${desc}</p>` : ""}
+                    ${featuresHTML}
+                </div>
+                <button type="button" class="cnc-service-btn" data-service-title="${title}">
+                    اطلب الخدمة ←
+                </button>
+            </div>`;
+    }).join("");
+
+    if (typeSelect) {
+        typeSelect.innerHTML = servicesList.map(srv => {
+            const title = Store.escapeHtml(srv.service_title || "");
+            const srvName = Store.escapeHtml(srv.name || "");
+            return `<option value="${title}" data-service-name="${srvName}">${title}</option>`;
+        }).join("");
+    }
+}
+
+function loadServices() {
+    return Store.call("custom_webshop.api.services.get_services")
+        .then(data => renderServicesSection(Array.isArray(data) ? data : []))
+        .catch(() => renderServicesSection([]));
+}
+
+function initServicesSection() {
+    const grid = document.getElementById("services-grid");
+    const modal = document.getElementById("serviceModal");
+    const closeBtn = document.getElementById("close-service-modal-btn");
+    const cancelBtn = document.getElementById("cancel-service-modal-btn");
+    const form = document.getElementById("serviceRequestForm");
+    const navServicesLink = document.getElementById("nav-services-link");
+
+    if (navServicesLink) {
+        navServicesLink.addEventListener("click", e => {
+            const section = document.getElementById("services-section");
+            if (!section || section.style.display === "none") return;
+            e.preventDefault();
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    }
+
+    if (grid) {
+        grid.addEventListener("click", e => {
+            const btn = e.target.closest(".cnc-service-btn");
+            if (!btn) return;
+            openServiceModal(btn.dataset.serviceTitle || "");
+        });
+    }
+
+    if (closeBtn) closeBtn.addEventListener("click", closeServiceModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeServiceModal);
+    if (modal) {
+        modal.addEventListener("click", e => {
+            if (e.target === modal) closeServiceModal();
+        });
+    }
+
+    if (form) {
+        let isSubmittingService = false;
+        const confirmBox = document.getElementById("serviceConfirmBox");
+        const confirmText = document.getElementById("serviceConfirmText");
+        const confirmYesBtn = document.getElementById("serviceConfirmExistingBtn");
+        const confirmNoBtn = document.getElementById("serviceConfirmTypedBtn");
+        const nameInput = document.getElementById("customerNameInput");
+        const phoneInput = document.getElementById("customerPhoneInput");
+        const companyInput = document.getElementById("customerCompanyInput");
+        const phonePicker = Store.initPhonePicker({
+            rootEl: document.getElementById("servicePhonePicker"),
+            inputEl: phoneInput,
+            onChange: hideServiceConfirmation,
+        });
+        window.__cncServicePhonePicker = phonePicker;
+
+        form.querySelectorAll('input[name="requester_type"]').forEach(radio => {
+            radio.addEventListener("change", () => {
+                syncServiceRequesterTypeUI();
+                hideServiceConfirmation();
+            });
+        });
+
+        [nameInput, phoneInput, companyInput].forEach(el => {
+            if (el) el.addEventListener("input", hideServiceConfirmation);
+        });
+
+        const submitRequest = async (nameConfirmation = null) => {
+            if (isSubmittingService) return;
+            const serviceSelect = document.getElementById("serviceTypeInput");
+            const serviceType = serviceSelect?.value?.trim() || "";
+            const selectedOption = serviceSelect?.selectedOptions?.[0];
+            const serviceName = selectedOption?.dataset?.serviceName || null;
+            const requesterType = form.querySelector('input[name="requester_type"]:checked')?.value || "individual";
+            const isCompany = requesterType === "company";
+            const companyName = isCompany ? (companyInput?.value?.trim() || "") : "";
+            const customerName = nameInput?.value?.trim() || "";
+            const rawPhone = phonePicker ? phonePicker.getRawValue() : (phoneInput?.value?.trim() || "");
+            const customerPhone = phonePicker ? phonePicker.getFullValue() : rawPhone;
+            const phoneCountry = phonePicker ? phonePicker.getCountryCode() : "EG";
+            const phoneCountryName = phonePicker ? phonePicker.getCountryName() : "Egypt";
+            const details = document.getElementById("serviceDetailsInput")?.value?.trim() || "";
+            const statusEl = document.getElementById("formStatusMessage");
+            const submitBtn = document.getElementById("submitServiceBtn");
+
+            if (isCompany && !companyName) {
+                if (statusEl) {
+                    statusEl.textContent = "يرجى إدخال اسم الشركة أو المصنع.";
+                    statusEl.className = "cnc-status-msg cnc-status-error";
+                }
+                companyInput?.focus();
+                return;
+            }
+
+            if (!serviceType || !customerName || !rawPhone) {
+                if (statusEl) {
+                    statusEl.textContent = "يرجى إدخال الاسم الثلاثي ورقم الهاتف.";
+                    statusEl.className = "cnc-status-msg cnc-status-error";
+                }
+                return;
+            }
+
+            if (countServiceNameParts(customerName) < 3) {
+                if (statusEl) {
+                    statusEl.textContent = "يرجى إدخال الاسم ثلاثياً على الأقل (الاسم الأول واسم الأب واسم العائلة).";
+                    statusEl.className = "cnc-status-msg cnc-status-error";
+                }
+                nameInput?.focus();
+                return;
+            }
+
+            if (phonePicker) {
+                const phoneCheck = phonePicker.validate();
+                if (!phoneCheck.ok) {
+                    if (statusEl) {
+                        statusEl.textContent = phoneCheck.message;
+                        statusEl.className = "cnc-status-msg cnc-status-error";
+                    }
+                    phoneInput?.focus();
+                    return;
+                }
+            }
+
+            isSubmittingService = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = "جاري الإرسال...";
+            }
+            if (confirmYesBtn) confirmYesBtn.disabled = true;
+            if (confirmNoBtn) confirmNoBtn.disabled = true;
+            if (statusEl) {
+                statusEl.className = "cnc-status-msg";
+                statusEl.textContent = "";
+            }
+
+            try {
+                const res = await Store.call("custom_webshop.api.services.submit_service_request", {
+                    service_type: serviceType,
+                    service_name: serviceName,
+                    requester_type: requesterType,
+                    company_name: companyName,
+                    customer_name: customerName,
+                    customer_phone: customerPhone,
+                    phone_country: phoneCountry,
+                    phone_country_name: phoneCountryName,
+                    details,
+                    name_confirmation: nameConfirmation,
+                });
+
+                if (res && res.needs_confirmation) {
+                    const regName = res.registered_name || "";
+                    if (confirmBox && confirmText && confirmYesBtn && confirmNoBtn) {
+                        confirmText.textContent = `هذا الرقم مسجل عندنا باسم ( ${regName} )، هل هذا إنت؟`;
+                        confirmYesBtn.textContent = `نعم، هذا أنا (${regName})`;
+                        confirmNoBtn.textContent = `لا، شخص آخر (الاسم: ${customerName})`;
+                        confirmBox.style.display = "block";
+                    }
+                    return;
+                }
+
+                hideServiceConfirmation();
+                if (statusEl) {
+                    statusEl.textContent = "تم استلام طلبك بنجاح! سيتواصل معك فريق CNCLeaders في اقرب وقت ممكن";
+                    statusEl.className = "cnc-status-msg cnc-status-success";
+                }
+                form.reset();
+                phonePicker?.reset();
+                syncServiceRequesterTypeUI();
+                setTimeout(closeServiceModal, 2000);
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.textContent = err?.message || "حدث خطأ أثناء الإرسال. يرجى المحاولة مرة أخرى.";
+                    statusEl.className = "cnc-status-msg cnc-status-error";
+                }
+            } finally {
+                isSubmittingService = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "إرسال طلب الخدمة";
+                }
+                if (confirmYesBtn) confirmYesBtn.disabled = false;
+                if (confirmNoBtn) confirmNoBtn.disabled = false;
+            }
+        };
+
+        if (confirmYesBtn) {
+            confirmYesBtn.addEventListener("click", () => submitRequest("use_existing"));
+        }
+        if (confirmNoBtn) {
+            confirmNoBtn.addEventListener("click", () => submitRequest("use_typed"));
+        }
+
+        form.addEventListener("submit", e => {
+            e.preventDefault();
+            submitRequest(null);
+        });
+    }
 }
 
 /* ── Load slides from server ─────────────────────────────────────────────── */
@@ -556,7 +930,7 @@ function loadSlides() {
 /* ── Load products from ERPNext ──────────────────────────────────────────── */
 // Trending = top items by qty sold on submitted Sales Invoices (ranked daily server-side)
 function loadHomeProducts() {
-    Store.call("custom_webshop.api.catalog.get_trending_products", {
+    return Store.call("custom_webshop.api.catalog.get_trending_products", {
         limit: 6
     }).then(data => {
         const products = (data && data.items) ? data.items : [];
@@ -577,7 +951,7 @@ function checkAdminAccess() {
             const adminLink = document.getElementById("nav-admin-link");
             if (adminLink) adminLink.style.display = "";
         })
-        .catch(() => {});
+        .catch(() => { });
 }
 
 /* ── Entry point ─────────────────────────────────────────────────────────── */
@@ -597,12 +971,24 @@ document.addEventListener("DOMContentLoaded", () => {
     // Load slides from ERPNext (falls back to defaults)
     loadSlides();
 
-    // Load trending products
-    loadHomeProducts();
-    // Load brands from dedicated API
-    loadBrands();
-    // Load tool-family-based carousels
-    loadToolFamilyCarousels();
+    // Wire services section/modal events and load dynamic home sections
+    initServicesSection();
+    const sectionLoads = [
+        loadHomeProducts(),
+        loadBrands(),
+        loadToolFamilyCarousels(),
+        loadServices(),
+    ];
+
+    if (window.location.hash === "#services-section") {
+        Promise.allSettled(sectionLoads).then(() => {
+            const section = document.getElementById("services-section");
+            if (!section || section.style.display === "none") return;
+            requestAnimationFrame(() => {
+                section.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+        });
+    }
 
     // Check admin access after a tick
     setTimeout(checkAdminAccess, 500);
@@ -620,5 +1006,6 @@ document.addEventListener("DOMContentLoaded", () => {
         loadBrands();
         loadToolFamilyCarousels();
         loadHomeProducts();
+        window.__cncServicePhonePicker?.refreshLanguage(Store.lang);
     });
 });

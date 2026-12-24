@@ -24,6 +24,7 @@ function initAdminTabs() {
             if (tab === "brands")       loadAdminBrands();
             if (tab === "productspecs") loadAdminProductSpecs();
             if (tab === "catalogfilters" && window.loadAdminCatalogFilters) window.loadAdminCatalogFilters();
+            if (tab === "services" && window.loadAdminServices) window.loadAdminServices();
         });
     });
 }
@@ -34,17 +35,38 @@ function initAdminTabs() {
 
 let adminSlides = [];
 
+function formatAdminSlideButtonsCell(slide) {
+    if (Array.isArray(slide.buttons)) {
+        if (!slide.buttons.length) {
+            return `<span style="color:var(--text-muted);font-size:0.8rem;">No buttons</span>`;
+        }
+        return slide.buttons.map(b => {
+            const label = Store.escapeHtml(b.label || "");
+            const url = Store.escapeHtml(b.url || "/catalog");
+            const badgeStyle = b.style === "secondary"
+                ? "border:1px solid var(--border-subtle);color:var(--text-main);"
+                : "background:var(--primary-blue,#2563eb);color:#fff;";
+            return `<div style="margin-bottom:4px;font-size:0.8rem;"><span style="display:inline-block;padding:2px 8px;border-radius:4px;font-weight:600;${badgeStyle}">${label}</span> <a href="${url}" style="color:var(--primary-blue);margin-inline-start:4px;">${url}</a></div>`;
+        }).join("");
+    }
+    const link = Store.escapeHtml(slide.link || "/catalog");
+    return `<a href="${link}" style="color:var(--primary-blue);font-size:0.85rem;">${link}</a>`;
+}
+
 function renderAdminSlideshowTable(slides) {
     const tbody = document.getElementById("admin-slides-rows");
     if (!tbody) return;
 
     if (!slides || !slides.length) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">No slides configured yet.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">No slides in registry yet (fallback slides will display until you add one).</td></tr>`;
         return;
     }
 
     tbody.innerHTML = slides.map((slide, idx) => {
-        const img = slide.image || "/assets/custom_webshop/images/placeholder.svg";
+        const img = Store.escapeHtml(slide.image || "/assets/custom_webshop/images/placeholder.svg");
+        const title = Store.escapeHtml(slide.title || "—");
+        const eyebrow = Store.escapeHtml(slide.eyebrow || "");
+        const name = Store.escapeHtml(slide.name || "");
         return `
         <tr>
             <td style="font-weight:700;color:var(--primary-blue);">${idx + 1}</td>
@@ -54,19 +76,22 @@ function renderAdminSlideshowTable(slides) {
                 </div>
             </td>
             <td>
-                <div style="font-weight:600;font-size:0.9rem;">${slide.title || "—"}</div>
-                <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">${slide.eyebrow || ""}</div>
+                <div style="font-weight:600;font-size:0.9rem;">${title}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">${eyebrow}</div>
             </td>
-            <td><a href="${slide.link || "/catalog"}" style="color:var(--primary-blue);font-size:0.85rem;">${slide.link || "/catalog"}</a></td>
+            <td>${formatAdminSlideButtonsCell(slide)}</td>
             <td>
                 <div style="display:flex;gap:8px;">
-                    <button class="btn btn-secondary btn-sm" onclick="moveSlide('${slide.name}','up')" title="Move Up">
+                    <button class="btn btn-secondary btn-sm" onclick="editSlide('${name}')" title="Edit">
+                        <i data-lucide="pencil" style="width:14px;height:14px;"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="moveSlide('${name}','up')" title="Move Up">
                         <i data-lucide="arrow-up" style="width:14px;height:14px;"></i>
                     </button>
-                    <button class="btn btn-secondary btn-sm" onclick="moveSlide('${slide.name}','down')" title="Move Down">
+                    <button class="btn btn-secondary btn-sm" onclick="moveSlide('${name}','down')" title="Move Down">
                         <i data-lucide="arrow-down" style="width:14px;height:14px;"></i>
                     </button>
-                    <button class="btn btn-secondary btn-sm" style="color:#EF4444;" onclick="deleteSlide('${slide.name}')" title="Delete">
+                    <button class="btn btn-secondary btn-sm" style="color:#EF4444;" onclick="deleteSlide('${name}')" title="Delete">
                         <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
                     </button>
                 </div>
@@ -105,83 +130,344 @@ window.moveSlide = function(slideName, direction) {
       .catch(err => { Store.toast(err.message || Store.t("error_generic"), "error"); loadAdminSlides(); });
 };
 
-/* ── Live preview ────────────────────────────────────────────────────────── */
+/* ── Slide CTA Buttons Builder & Live Preview ───────────────────────────── */
+let updateSlidePreviewFn = null;
+
+function getSlideButtonsFromForm() {
+    const list = document.getElementById("slide-buttons-list");
+    if (!list) return [];
+    const buttons = [];
+    list.querySelectorAll(".slide-btn-row").forEach(row => {
+        const label = row.querySelector(".slide-btn-label")?.value?.trim() || "";
+        const url = row.querySelector(".slide-btn-url")?.value?.trim() || "/catalog";
+        const style = row.querySelector(".slide-btn-style")?.value === "secondary" ? "secondary" : "primary";
+        if (label) {
+            buttons.push({ label, url, style });
+        }
+    });
+    return buttons;
+}
+
+function addSlideButtonRow({ label = "", url = "/catalog", style = "primary" } = {}) {
+    const list = document.getElementById("slide-buttons-list");
+    if (!list) return;
+
+    const row = document.createElement("div");
+    row.className = "slide-btn-row";
+    row.style.cssText = "display:grid; grid-template-columns:1.2fr 1.2fr 110px auto; gap:6px; align-items:center;";
+    row.innerHTML = `
+        <input type="text" class="form-input slide-btn-label" placeholder="Button text (e.g. تصفح المنتجات)" value="${Store.escapeHtml(label)}" style="font-size:0.82rem; padding:6px 8px;">
+        <input type="text" class="form-input slide-btn-url" placeholder="/catalog" value="${Store.escapeHtml(url)}" style="font-size:0.82rem; padding:6px 8px;">
+        <select class="form-input slide-btn-style" style="font-size:0.82rem; padding:6px 6px;">
+            <option value="primary" ${style === "primary" ? "selected" : ""}>Primary</option>
+            <option value="secondary" ${style === "secondary" ? "selected" : ""}>Secondary</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm remove-slide-btn-row" title="Remove button" style="color:#EF4444; padding:6px 8px;">
+            <i data-lucide="x" style="width:14px;height:14px;pointer-events:none;"></i>
+        </button>
+    `;
+
+    row.querySelector(".slide-btn-label")?.addEventListener("input", () => updateSlidePreviewFn && updateSlidePreviewFn());
+    row.querySelector(".slide-btn-url")?.addEventListener("input", () => updateSlidePreviewFn && updateSlidePreviewFn());
+    row.querySelector(".slide-btn-style")?.addEventListener("change", () => updateSlidePreviewFn && updateSlidePreviewFn());
+    row.querySelector(".remove-slide-btn-row")?.addEventListener("click", () => {
+        row.remove();
+        if (updateSlidePreviewFn) updateSlidePreviewFn();
+    });
+
+    list.appendChild(row);
+    if (window.lucide) lucide.createIcons({ nodes: [row] });
+    if (updateSlidePreviewFn) updateSlidePreviewFn();
+}
+
+function setSlideButtonRows(buttons) {
+    const list = document.getElementById("slide-buttons-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (Array.isArray(buttons)) {
+        buttons.forEach(b => addSlideButtonRow(b));
+    } else {
+        addSlideButtonRow({ label: "", url: "/catalog", style: "primary" });
+    }
+    if (updateSlidePreviewFn) updateSlidePreviewFn();
+}
+
+function resolvePreviewBgPosition(pos) {
+    if (pos === "auto") {
+        return document.body.classList.contains("rtl") ? "left center" : "right center";
+    }
+    if (pos === "top") return "center top";
+    if (pos === "bottom") return "center bottom";
+    if (pos === "left") return "left center";
+    if (pos === "right") return "right center";
+    return "center center";
+}
+
 function initSlidePreview() {
     const fields = {
         eyebrow: document.getElementById("slide-eyebrow"),
         title:   document.getElementById("slide-title"),
         subtitle:document.getElementById("slide-subtitle"),
-        link:    document.getElementById("slide-link"),
         image:   document.getElementById("slide-image-url"),
+        fit:     document.getElementById("slide-image-fit"),
+        pos:     document.getElementById("slide-image-position"),
     };
     const preview = {
+        panel:   document.getElementById("slide-preview-panel"),
         bg:      document.getElementById("slide-preview-bg"),
+        grad:    document.getElementById("slide-preview-gradient"),
+        content: document.getElementById("slide-preview-content"),
+        media:   document.getElementById("slide-preview-media"),
+        imgEl:   document.getElementById("slide-preview-img"),
         eyebrow: document.getElementById("slide-preview-eyebrow"),
         title:   document.getElementById("slide-preview-title"),
         subtitle:document.getElementById("slide-preview-subtitle"),
-        cta:     document.getElementById("slide-preview-cta"),
+        buttons: document.getElementById("slide-preview-buttons"),
     };
     if (!preview.bg) return;
 
     function update() {
-        const img = fields.image?.value?.trim();
-        preview.bg.style.backgroundImage = img ? `url('${img}')` : "";
+        const img = fields.image?.value?.trim() || "";
+        const fit = fields.fit?.value === "cover" ? "cover" : "contain";
+        const pos = fields.pos?.value || "auto";
+        const isRtl = document.body.classList.contains("rtl");
+
+        if (fit === "contain") {
+            preview.bg.style.display = "none";
+            if (preview.panel) {
+                preview.panel.style.display = "grid";
+                preview.panel.style.gridTemplateColumns = "1.05fr 0.95fr";
+                preview.panel.style.alignItems = "center";
+                preview.panel.style.gap = "14px";
+                preview.panel.style.padding = "18px 22px";
+            }
+            if (preview.grad) {
+                preview.grad.style.background = isRtl
+                    ? "linear-gradient(270deg,rgba(11,19,41,0.82) 0%,rgba(11,19,41,0.35) 55%,rgba(11,19,41,0.05) 100%)"
+                    : "linear-gradient(90deg,rgba(11,19,41,0.82) 0%,rgba(11,19,41,0.35) 55%,rgba(11,19,41,0.05) 100%)";
+            }
+            if (preview.content && preview.media) {
+                let contentCol = 1;
+                let mediaCol = 2;
+                let justify = "flex-end";
+                let align = "center";
+                let maxH = "100%";
+
+                if (pos === "left") {
+                    contentCol = isRtl ? 1 : 2;
+                    mediaCol = isRtl ? 2 : 1;
+                    justify = isRtl ? "flex-end" : "flex-start";
+                } else if (pos === "right") {
+                    contentCol = isRtl ? 2 : 1;
+                    mediaCol = isRtl ? 1 : 2;
+                    justify = isRtl ? "flex-start" : "flex-end";
+                } else if (pos === "center") {
+                    justify = "center";
+                } else if (pos === "top") {
+                    justify = "center";
+                    align = "flex-start";
+                    maxH = "82%";
+                } else if (pos === "bottom") {
+                    justify = "center";
+                    align = "flex-end";
+                    maxH = "82%";
+                }
+
+                preview.content.style.gridColumn = String(contentCol);
+                preview.content.style.gridRow = "1";
+                preview.media.style.display = "flex";
+                preview.media.style.gridColumn = String(mediaCol);
+                preview.media.style.gridRow = "1";
+                preview.media.style.justifyContent = justify;
+                preview.media.style.alignItems = align;
+
+                if (preview.imgEl) {
+                    preview.imgEl.style.maxHeight = maxH;
+                    if (img) {
+                        preview.imgEl.src = img;
+                        preview.imgEl.style.display = "block";
+                    } else {
+                        preview.imgEl.removeAttribute("src");
+                        preview.imgEl.style.display = "none";
+                    }
+                }
+            }
+        } else {
+            if (preview.media) preview.media.style.display = "none";
+            if (preview.panel) {
+                preview.panel.style.display = "block";
+                preview.panel.style.padding = "22px";
+            }
+            if (preview.content) {
+                preview.content.style.height = "100%";
+                preview.content.style.maxWidth = "72%";
+            }
+            if (preview.grad) {
+                preview.grad.style.background = isRtl
+                    ? "linear-gradient(270deg,rgba(11,19,41,0.9) 0%,rgba(11,19,41,0.6) 48%,rgba(11,19,41,0.12) 100%)"
+                    : "linear-gradient(90deg,rgba(11,19,41,0.9) 0%,rgba(11,19,41,0.6) 48%,rgba(11,19,41,0.12) 100%)";
+            }
+            preview.bg.style.display = "block";
+            preview.bg.style.backgroundImage = img ? `url('${img}')` : "";
+            preview.bg.style.backgroundSize = "cover";
+            preview.bg.style.backgroundPosition = resolvePreviewBgPosition(pos);
+            preview.bg.style.backgroundRepeat = "no-repeat";
+        }
+
+        if (fit === "contain" && preview.content) {
+            preview.content.style.height = "auto";
+            preview.content.style.maxWidth = "100%";
+        }
+
         preview.eyebrow.textContent  = fields.eyebrow?.value  || "EYEBROW CAPTION";
         preview.title.textContent    = fields.title?.value    || "Hero Title Text";
         preview.subtitle.textContent = fields.subtitle?.value || "Subtitle description goes here.";
-        preview.cta.textContent      = fields.link?.value     || "/catalog";
+
+        if (preview.buttons) {
+            const buttons = getSlideButtonsFromForm();
+            preview.buttons.innerHTML = buttons.map(b => {
+                const styleCss = b.style === "secondary"
+                    ? "background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.45);color:#fff;"
+                    : "background:var(--primary-blue,#2563eb);color:#fff;";
+                return `<span style="display:inline-block;padding:6px 14px;${styleCss}border-radius:4px;font-size:0.75rem;font-weight:600;">${Store.escapeHtml(b.label)}</span>`;
+            }).join("");
+        }
     }
-    Object.values(fields).forEach(el => el && el.addEventListener("input", update));
+
+    updateSlidePreviewFn = update;
+    Object.values(fields).forEach(el => {
+        if (!el) return;
+        el.addEventListener("input", update);
+        el.addEventListener("change", update);
+    });
     update();
 }
 
-/* ── Add slide form ──────────────────────────────────────────────────────── */
+function resetSlideForm() {
+    const form = document.getElementById("admin-add-slide-form");
+    if (form) form.reset();
+    const editingEl = document.getElementById("slide-editing-name");
+    const headingEl = document.getElementById("slide-form-heading");
+    const submitBtn = document.getElementById("slide-submit-btn");
+    const cancelBtn = document.getElementById("cancel-slide-edit-btn");
+    const fitEl = document.getElementById("slide-image-fit");
+    const posEl = document.getElementById("slide-image-position");
+
+    if (editingEl) editingEl.value = "";
+    if (fitEl) fitEl.value = "contain";
+    if (posEl) posEl.value = "auto";
+    if (headingEl) headingEl.textContent = "Add Custom Banner Slide";
+    if (submitBtn) {
+        submitBtn.innerHTML = '<i data-lucide="plus-circle" class="btn-icon"></i> Add Slide to Hero';
+        if (window.lucide) lucide.createIcons({ nodes: [submitBtn] });
+    }
+    if (cancelBtn) cancelBtn.style.display = "none";
+    if (typeof setSlideImage === "function") setSlideImage("", "");
+    setSlideButtonRows([{ label: "", url: "/catalog", style: "primary" }]);
+    if (updateSlidePreviewFn) updateSlidePreviewFn();
+}
+
+window.editSlide = function(slideName) {
+    const slide = adminSlides.find(s => s.name === slideName);
+    if (!slide) return;
+
+    const editingEl = document.getElementById("slide-editing-name");
+    const headingEl = document.getElementById("slide-form-heading");
+    const submitBtn = document.getElementById("slide-submit-btn");
+    const cancelBtn = document.getElementById("cancel-slide-edit-btn");
+
+    if (editingEl) editingEl.value = slide.name;
+    if (headingEl) headingEl.textContent = "Edit Banner Slide";
+    if (submitBtn) {
+        submitBtn.innerHTML = '<i data-lucide="save" class="btn-icon"></i> Save Slide Changes';
+        if (window.lucide) lucide.createIcons({ nodes: [submitBtn] });
+    }
+    if (cancelBtn) cancelBtn.style.display = "";
+
+    const eyebrowEl = document.getElementById("slide-eyebrow");
+    const titleEl = document.getElementById("slide-title");
+    const subtitleEl = document.getElementById("slide-subtitle");
+    const fitEl = document.getElementById("slide-image-fit");
+    const posEl = document.getElementById("slide-image-position");
+    if (eyebrowEl) eyebrowEl.value = slide.eyebrow || "";
+    if (titleEl) titleEl.value = slide.title || "";
+    if (subtitleEl) subtitleEl.value = slide.subtitle || "";
+    if (fitEl) fitEl.value = slide.image_fit || "contain";
+    if (posEl) posEl.value = slide.image_position || "auto";
+    if (typeof setSlideImage === "function") setSlideImage(slide.image || "", "");
+
+    if (Array.isArray(slide.buttons)) {
+        setSlideButtonRows(slide.buttons);
+    } else {
+        setSlideButtonRows([{ label: "", url: slide.link || "/catalog", style: "primary" }]);
+    }
+
+    if (updateSlidePreviewFn) updateSlidePreviewFn();
+    document.getElementById("admin-add-slide-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+/* ── Add / Edit slide form ───────────────────────────────────────────────── */
 function initAdminSlideForm() {
     const form = document.getElementById("admin-add-slide-form");
     if (!form) return;
 
+    const addBtn = document.getElementById("add-slide-btn-row");
+    if (addBtn) {
+        addBtn.addEventListener("click", () => addSlideButtonRow({ label: "", url: "/catalog", style: "secondary" }));
+    }
+
+    const cancelBtn = document.getElementById("cancel-slide-edit-btn");
+    if (cancelBtn) {
+        cancelBtn.addEventListener("click", resetSlideForm);
+    }
+
+    setSlideButtonRows([{ label: "", url: "/catalog", style: "primary" }]);
+
     form.addEventListener("submit", e => {
         e.preventDefault();
-        const eyebrow  = document.getElementById("slide-eyebrow")?.value?.trim();
-        const title    = document.getElementById("slide-title")?.value?.trim();
-        const subtitle = document.getElementById("slide-subtitle")?.value?.trim();
-        const link     = document.getElementById("slide-link")?.value?.trim() || "/catalog";
-        const image    = document.getElementById("slide-image-url")?.value?.trim() || "";
+        const eyebrow   = document.getElementById("slide-eyebrow")?.value?.trim();
+        const title     = document.getElementById("slide-title")?.value?.trim();
+        const subtitle  = document.getElementById("slide-subtitle")?.value?.trim();
+        const image     = document.getElementById("slide-image-url")?.value?.trim() || "";
+        const imageFit  = document.getElementById("slide-image-fit")?.value || "contain";
+        const imagePos  = document.getElementById("slide-image-position")?.value || "auto";
+        const slideName = document.getElementById("slide-editing-name")?.value?.trim() || null;
+        const buttons   = getSlideButtonsFromForm();
+        const link      = buttons.length ? buttons[0].url : "/catalog";
 
         if (!eyebrow || !title || !subtitle) {
             Store.toast("Please fill in all required fields.", "error");
             return;
         }
 
-        const btn = form.querySelector('[type="submit"]');
+        const btn = document.getElementById("slide-submit-btn") || form.querySelector('[type="submit"]');
         if (btn) { btn.disabled = true; btn.textContent = Store.t("loading"); }
 
-        Store.call("custom_webshop.api.slides.save_slide", { eyebrow, title, subtitle, link, image })
-            .then(() => {
-                Store.toast("Slide added successfully!", "success");
-                form.reset();
-                if (typeof setSlideImage === "function") setSlideImage("", "");
-                // Reset preview
-                const pb = document.getElementById("slide-preview-bg");
-                const pe = document.getElementById("slide-preview-eyebrow");
-                const pt = document.getElementById("slide-preview-title");
-                const ps = document.getElementById("slide-preview-subtitle");
-                const pc = document.getElementById("slide-preview-cta");
-                if (pb) pb.style.backgroundImage = "";
-                if (pe) pe.textContent = "EYEBROW CAPTION";
-                if (pt) pt.textContent = "Hero Title Text";
-                if (ps) ps.textContent = "Subtitle description goes here.";
-                if (pc) pc.textContent = "/catalog";
-                loadAdminSlides();
-            })
-            .catch(err => Store.toast(err.message || Store.t("error_generic"), "error"))
-            .finally(() => {
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i data-lucide="plus-circle" class="btn-icon"></i> Add Slide to Hero';
-                    if (window.lucide) lucide.createIcons({ nodes: [btn] });
-                }
-            });
+        Store.call("custom_webshop.api.slides.save_slide", {
+            eyebrow,
+            title,
+            subtitle,
+            link,
+            image,
+            slide_name: slideName,
+            buttons: JSON.stringify(buttons),
+            image_fit: imageFit,
+            image_position: imagePos,
+        }).then(() => {
+            Store.toast(slideName ? "Slide updated successfully!" : "Slide added successfully!", "success");
+            resetSlideForm();
+            loadAdminSlides();
+        }).catch(err => Store.toast(err.message || Store.t("error_generic"), "error"))
+          .finally(() => {
+              if (btn) {
+                  btn.disabled = false;
+                  const isEditing = !!document.getElementById("slide-editing-name")?.value?.trim();
+                  btn.innerHTML = isEditing
+                      ? '<i data-lucide="save" class="btn-icon"></i> Save Slide Changes'
+                      : '<i data-lucide="plus-circle" class="btn-icon"></i> Add Slide to Hero';
+                  if (window.lucide) lucide.createIcons({ nodes: [btn] });
+              }
+          });
     });
 }
 
@@ -191,6 +477,15 @@ function initAdminSlideForm() {
 
 let cachedImageFiles = [];
 let modalSelectedImage = null; // { file_url, file_name }
+let activeImagePickerCallback = null;
+
+function applyPickedImage(fileUrl, fileName) {
+    if (typeof activeImagePickerCallback === "function") {
+        activeImagePickerCallback(fileUrl, fileName);
+    } else {
+        setSlideImage(fileUrl, fileName);
+    }
+}
 
 function setSlideImage(fileUrl, fileName) {
     const hiddenInput = document.getElementById("slide-image-url");
@@ -229,15 +524,18 @@ function setSlideImage(fileUrl, fileName) {
     }
 }
 
-function openImagePickerModal() {
+function openImagePickerModal(onPick = null) {
     const modal = document.getElementById("image-picker-modal");
     if (!modal) return;
+    activeImagePickerCallback = typeof onPick === "function" ? onPick : setSlideImage;
     modal.style.display = "flex";
     modalSelectedImage = null;
     updateModalSelectionUI();
     loadLibraryImages();
     if (window.lucide) lucide.createIcons({ nodes: [modal] });
 }
+
+window.openAdminImagePicker = openImagePickerModal;
 
 function closeImagePickerModal() {
     const modal = document.getElementById("image-picker-modal");
@@ -318,7 +616,7 @@ function renderImageGrid(images) {
                 file_url: card.dataset.url,
                 file_name: card.dataset.name,
             };
-            setSlideImage(modalSelectedImage.file_url, modalSelectedImage.file_name);
+            applyPickedImage(modalSelectedImage.file_url, modalSelectedImage.file_name);
             closeImagePickerModal();
         });
     });
@@ -352,7 +650,7 @@ function initSlideImagePicker() {
     const searchInput = document.getElementById("img-modal-search");
     const modal = document.getElementById("image-picker-modal");
 
-    if (openBtn) openBtn.addEventListener("click", openImagePickerModal);
+    if (openBtn) openBtn.addEventListener("click", () => openImagePickerModal(setSlideImage));
     if (closeBtn) closeBtn.addEventListener("click", closeImagePickerModal);
     if (cancelBtn) cancelBtn.addEventListener("click", closeImagePickerModal);
 
@@ -372,7 +670,7 @@ function initSlideImagePicker() {
     if (selectBtn) {
         selectBtn.addEventListener("click", () => {
             if (modalSelectedImage) {
-                setSlideImage(modalSelectedImage.file_url, modalSelectedImage.file_name);
+                applyPickedImage(modalSelectedImage.file_url, modalSelectedImage.file_name);
                 closeImagePickerModal();
             }
         });
@@ -479,7 +777,7 @@ function initSlideImagePicker() {
             }).then(res => {
                 if (uploadStatus) uploadStatus.style.display = "none";
                 Store.toast("Image uploaded successfully!", "success");
-                setSlideImage(res.file_url, res.file_name);
+                applyPickedImage(res.file_url, res.file_name);
                 closeImagePickerModal();
                 if (fileInput) fileInput.value = "";
                 cachedImageFiles = [res, ...cachedImageFiles];

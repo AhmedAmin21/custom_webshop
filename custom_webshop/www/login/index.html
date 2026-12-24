@@ -737,6 +737,7 @@
             <ul class="nav-links">
                 <li><a href="/shop" class="nav-link" data-i18n="nav_home">Home</a></li>
                 <li><a href="/catalog" class="nav-link" data-i18n="nav_catalog">All Products</a></li>
+                <li id="nav-services-item" {% if not has_active_services %}style="display:none;"{% endif %}><a href="/shop#services-section" class="nav-link" id="nav-services-link" data-i18n="nav_services">Our Services</a></li>
                 <li><a href="/orders" class="nav-link" data-i18n="nav_orders">Track Orders</a></li>
             </ul>
             <div class="nav-actions">
