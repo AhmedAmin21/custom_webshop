@@ -19,6 +19,8 @@ from custom_webshop.custom_webshop.doctype.webshop_service.webshop_service impor
 	VALID_IMAGE_POSITIONS,
 )
 
+from frappe.rate_limiter import rate_limit
+
 ADMIN_ROLES = ["System Manager", "Website Manager"]
 
 ICON_GLYPHS = {
@@ -563,6 +565,7 @@ def _resolve_service_record(service_name, service_title):
 
 
 @frappe.whitelist(allow_guest=True)
+@rate_limit(limit=6, seconds=60 * 60)
 def submit_service_request(
 	service_type,
 	customer_name,

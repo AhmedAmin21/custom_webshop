@@ -12,6 +12,28 @@ from frappe import _
 
 SLIDESHOW_NAME = "CNCLeaders Hero"
 
+def _safe_url(url, default="/catalog"):
+    """Allow only http(s), internal paths, tel: and mailto: links."""
+    value = (url or "").strip()
+    if not value:
+        return default
+    lower = value.lower()
+    if lower.startswith(("https://", "http://", "tel:", "mailto:")):
+        return value
+    if value.startswith("/") and not value.startswith("//"):
+        return value
+    if value.startswith("#"):
+        return value
+    return default
+
+
+def _validate_url(url):
+    """Reject unsafe hero links at save time with a clear message."""
+    value = (url or "").strip()
+    if not value:
+        return
+    if _safe_url(value, default=None) is None:
+        frappe.throw(_("رابط غير صالح: {0}. استخدم رابط يبدأ بـ https:// أو صفحة داخلية تبدأ بـ /").format(value))
 
 @frappe.whitelist()
 def is_slide_admin():
@@ -54,7 +76,7 @@ def _normalize_buttons(buttons):
         label = (btn.get("label") or "").strip()
         if not label:
             continue
-        url = (btn.get("url") or "").strip() or "/catalog"
+        url = _safe_url(btn.get("url"))
         style = "secondary" if (btn.get("style") or "").strip().lower() == "secondary" else "primary"
         cleaned.append({"label": label, "url": url, "style": style})
     return cleaned
@@ -95,7 +117,7 @@ def get_slides():
     result = []
     for item in sorted(doc.slideshow_items or [], key=lambda x: x.idx):
         buttons = _read_slide_buttons(item)
-        fallback_link = buttons[0]["url"] if buttons else (item.get("item_link") or "/catalog")
+        fallback_link = buttons[0]["url"] if buttons else _safe_url(item.get("item_link"))
         result.append({
             "name": item.name,
             "idx": item.idx,
@@ -139,9 +161,23 @@ def save_slide(
     clean_fit = _normalize_image_fit(image_fit) if image_fit is not None else None
     clean_pos = _normalize_image_position(image_position) if image_position is not None else None
 
+    _validate_url(link)
+    if buttons is not None:
+        raw_buttons = buttons
+        if isinstance(raw_buttons, str):
+            try:
+                raw_buttons = json.loads(raw_buttons)
+            except Exception:
+                raw_buttons = []
+        if isinstance(raw_buttons, list):
+            for btn in raw_buttons:
+                if isinstance(btn, dict):
+                    _validate_url(btn.get("url"))
+
     buttons_json = None
     if buttons is not None:
         buttons_json = json.dumps(_normalize_buttons(buttons), ensure_ascii=False)
+        
 
     saved_row = None
     if slide_name:

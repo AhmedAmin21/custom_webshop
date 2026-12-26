@@ -78,7 +78,7 @@ function initToolpathCanvas() {
         mouse.x = e.clientX - rect.left;
         mouse.y = e.clientY - rect.top;
         mouse.active = true;
-        updateFloatingGCode(mouse.x, mouse.y);
+        // updateFloatingGCode(mouse.x, mouse.y);
     });
     canvas.addEventListener("mouseleave", () => { mouse.active = false; });
 
