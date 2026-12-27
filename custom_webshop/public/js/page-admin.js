@@ -1187,6 +1187,65 @@ function initProductSpecsTab() {
     });
 }
 
+function initConfigBackupButtons() {
+    const exportBtn = document.getElementById("export-webshop-config-btn");
+    const importBtn = document.getElementById("import-webshop-config-btn");
+    const fileInput = document.getElementById("import-webshop-config-file");
+
+    if (exportBtn) {
+        exportBtn.addEventListener("click", () => {
+            exportBtn.disabled = true;
+            Store.call("custom_webshop.api.catalog.export_webshop_display_config")
+                .then(data => {
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    const dateStr = new Date().toISOString().slice(0, 10);
+                    a.href = url;
+                    a.download = `cncleaders_webshop_config_${dateStr}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    Store.toast("Configuration exported as JSON.", "success");
+                })
+                .catch(err => Store.toast(err.message || "Failed to export config.", "error"))
+                .finally(() => { exportBtn.disabled = false; });
+        });
+    }
+
+    if (importBtn && fileInput) {
+        importBtn.addEventListener("click", () => {
+            fileInput.value = "";
+            fileInput.click();
+        });
+
+        fileInput.addEventListener("change", () => {
+            const file = fileInput.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                importBtn.disabled = true;
+                Store.call("custom_webshop.api.catalog.import_webshop_display_config", {
+                    payload: String(reader.result || ""),
+                })
+                    .then(res => {
+                        const count = Array.isArray(res?.updated) ? res.updated.length : 0;
+                        Store.toast(`Imported ${count} config section(s) successfully!`, "success");
+                        const activeTab = document.querySelector(".admin-menu-link.active")?.dataset?.tab;
+                        if (activeTab === "toolfamilies") loadAdminToolFamilies();
+                        if (activeTab === "brands") loadAdminBrands();
+                        if (activeTab === "productspecs") loadAdminProductSpecs();
+                        if (activeTab === "catalogfilters" && window.loadAdminCatalogFilters) window.loadAdminCatalogFilters();
+                    })
+                    .catch(err => Store.toast(err.message || "Failed to import config JSON.", "error"))
+                    .finally(() => { importBtn.disabled = false; });
+            };
+            reader.readAsText(file);
+        });
+    }
+}
+
 /* ── Entry point ─────────────────────────────────────────────────────────── */
 document.addEventListener("DOMContentLoaded", () => {
     Store.init();
@@ -1198,6 +1257,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initToolFamilyTab();
     initBrandTab();
     initProductSpecsTab();
+    initConfigBackupButtons();
     // Load data for the default (first) tab
     loadAdminSlides();
 });

@@ -97,6 +97,16 @@
                     <li><a href="#" class="admin-menu-link" data-tab="catalogfilters">Catalog Filters</a></li>
                     <li><a href="#" class="admin-menu-link" data-tab="services">Services Manager</a></li>
                 </ul>
+                <div style="margin-top:24px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.12); display:flex; flex-direction:column; gap:8px;">
+                    <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:rgba(255,255,255,0.55); padding:0 4px;">Config Backup</div>
+                    <button type="button" id="export-webshop-config-btn" class="btn btn-secondary btn-sm" style="width:100%; justify-content:center; display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; padding:8px 10px;">
+                        <i data-lucide="download" style="width:14px; height:14px;"></i> Export JSON
+                    </button>
+                    <button type="button" id="import-webshop-config-btn" class="btn btn-secondary btn-sm" style="width:100%; justify-content:center; display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; padding:8px 10px;">
+                        <i data-lucide="upload" style="width:14px; height:14px;"></i> Import JSON
+                    </button>
+                    <input type="file" id="import-webshop-config-file" accept=".json,application/json" style="display:none;">
+                </div>
             </div>
 
             <!-- Main content area -->

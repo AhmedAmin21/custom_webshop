@@ -122,6 +122,38 @@ WEBSHOP_SETTINGS_CUSTOM_FIELDS = {
 			"insert_after": "custom_etisalat_cash_number",
 			"description": "JSON list of attribute names to show on the shop page carousels, in order. Managed by the admin panel.",
 		},
+		{
+			"fieldname": "custom_display_tool_families",
+			"label": "Display Tool Families (JSON)",
+			"fieldtype": "Long Text",
+			"insert_after": "custom_display_attributes",
+			"hidden": 1,
+			"description": "Managed by /admin Tool Family Display tab.",
+		},
+		{
+			"fieldname": "custom_display_brands",
+			"label": "Display Brands (JSON)",
+			"fieldtype": "Long Text",
+			"insert_after": "custom_display_tool_families",
+			"hidden": 1,
+			"description": "Managed by /admin Brand Display tab.",
+		},
+		{
+			"fieldname": "custom_display_product_specs",
+			"label": "Display Product Specs (JSON)",
+			"fieldtype": "Long Text",
+			"insert_after": "custom_display_brands",
+			"hidden": 1,
+			"description": "Managed by /admin Product Specifications tab.",
+		},
+		{
+			"fieldname": "custom_catalog_filter_config",
+			"label": "Catalog Filter Config (JSON)",
+			"fieldtype": "Long Text",
+			"insert_after": "custom_display_product_specs",
+			"hidden": 1,
+			"description": "Managed by /admin Catalog Filters tab.",
+		},
 	]
 }
 

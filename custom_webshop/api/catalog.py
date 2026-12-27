@@ -1490,3 +1490,86 @@ def get_cart_preview(item_codes):
 		codes,
 		as_dict=True,
 	)
+
+
+_DISPLAY_CONFIG_FIELDS = (
+	"custom_display_tool_families",
+	"custom_display_brands",
+	"custom_display_product_specs",
+	"custom_catalog_filter_config",
+)
+
+
+@frappe.whitelist()
+def export_webshop_display_config():
+	"""Export all /admin display & filter configs (no secrets) as a JSON-serializable dict."""
+	frappe.only_for(["System Manager", "Website Manager"])
+	configs = {}
+	for field in _DISPLAY_CONFIG_FIELDS:
+		rows = frappe.db.sql(
+			"SELECT `value` FROM `tabSingles` WHERE `doctype`=%s AND `field`=%s",
+			(_SINGLES_DOCTYPE, field),
+		)
+		raw = rows[0][0] if (rows and rows[0][0]) else None
+		if raw:
+			try:
+				configs[field] = json.loads(raw)
+			except Exception:
+				configs[field] = raw
+		else:
+			configs[field] = None
+
+	return {
+		"app": "custom_webshop",
+		"version": 1,
+		"exported_at": str(frappe.utils.now_datetime()),
+		"configs": configs,
+	}
+
+
+@frappe.whitelist()
+def import_webshop_display_config(payload):
+	"""Import /admin display & filter configs exported via export_webshop_display_config."""
+	frappe.only_for(["System Manager", "Website Manager"])
+	if isinstance(payload, str):
+		try:
+			payload = json.loads(payload)
+		except Exception:
+			frappe.throw("Invalid JSON file.")
+
+	if not isinstance(payload, dict):
+		frappe.throw("Invalid config payload format.")
+
+	configs = payload.get("configs") if isinstance(payload.get("configs"), dict) else payload
+	updated = []
+	for field in _DISPLAY_CONFIG_FIELDS:
+		if field not in configs or configs[field] is None:
+			continue
+		val = configs[field]
+		if isinstance(val, (dict, list)):
+			serialized = json.dumps(val, ensure_ascii=False)
+		elif isinstance(val, str):
+			# Validate JSON string before saving
+			json.loads(val)
+			serialized = val
+		else:
+			continue
+		_write_singles_value(field, serialized)
+		updated.append(field)
+
+	if not updated:
+		frappe.throw("No recognized display configuration sections found in the file.")
+
+	frappe.db.commit()
+	try:
+		from custom_webshop.api.catalog_filters import clear_filter_cache
+
+		clear_filter_cache()
+	except Exception:
+		pass
+	try:
+		clear_catalog_caches()
+	except Exception:
+		pass
+
+	return {"success": True, "updated": updated}
