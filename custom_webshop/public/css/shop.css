@@ -520,48 +520,54 @@ body {
     position: relative;
     z-index: 2;
     width: 100%;
-    height: 100%;
-    max-height: 416px;
+    aspect-ratio: 16 / 10;
+    max-height: 380px;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
     overflow: hidden;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.55);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hero-slide-media-blur {
+    position: absolute;
+    inset: -16px;
+    z-index: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(22px) brightness(0.62) saturate(1.15);
+    transform: scale(1.12);
+    pointer-events: none;
 }
 
 .hero-slide-img {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
-    border-radius: 12px;
+    object-position: center center;
     display: block;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
-.hero-slide--contain.hero-slide--pos-center .hero-slide-media {
-    justify-content: center;
-    align-items: center;
+.hero-slide--contain.hero-slide--pos-center .hero-slide-img {
+    object-position: center center;
 }
 
-.hero-slide--contain.hero-slide--pos-top .hero-slide-media {
-    align-items: flex-start;
-    justify-content: center;
+.hero-slide--contain.hero-slide--pos-top .hero-slide-img {
+    object-position: center top;
 }
 
-.hero-slide--contain.hero-slide--pos-bottom .hero-slide-media {
-    align-items: flex-end;
-    justify-content: center;
-}
-
-.hero-slide--contain.hero-slide--pos-top .hero-slide-img,
 .hero-slide--contain.hero-slide--pos-bottom .hero-slide-img {
-    max-height: 82%;
+    object-position: center bottom;
 }
 
 .hero-slide--contain.hero-slide--pos-left .hero-slide-media {
     grid-column: 1;
-    justify-content: flex-start;
 }
 
 .hero-slide--contain.hero-slide--pos-left .hero-slide-content {
@@ -570,11 +576,33 @@ body {
 
 .hero-slide--contain.hero-slide--pos-right .hero-slide-media {
     grid-column: 2;
-    justify-content: flex-end;
 }
 
 .hero-slide--contain.hero-slide--pos-right .hero-slide-content {
     grid-column: 1;
+}
+
+@media (max-width: 900px) {
+    .hero-slide--contain {
+        grid-template-columns: 1fr;
+        gap: 18px;
+        padding: 24px 20px;
+    }
+
+    .hero-slide--contain .hero-slide-content,
+    .hero-slide--contain.hero-slide--pos-left .hero-slide-content,
+    .hero-slide--contain.hero-slide--pos-right .hero-slide-content {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .hero-slide--contain .hero-slide-media,
+    .hero-slide--contain.hero-slide--pos-left .hero-slide-media,
+    .hero-slide--contain.hero-slide--pos-right .hero-slide-media {
+        grid-column: 1;
+        grid-row: 2;
+        max-height: 240px;
+    }
 }
 
 /* Slider indicators */
@@ -5712,315 +5740,344 @@ body.rtl .hero-title {
 
 /* ==========================================================================
    Technical Services Section & Service Request Modal
+   Precision Industrial UI aligned with CNCLeaders design tokens
    ========================================================================== */
 #services-section {
-    padding: 60px 20px;
-    background-color: var(--bg-subtle, #f8fafc);
-    border-top: 1px solid var(--border-subtle, #e2e8f0);
-    border-radius: var(--radius-lg, 18px);
-    margin-top: 24px;
+    padding: 72px 24px;
+    background: linear-gradient(180deg, rgba(var(--primary-blue-rgb), 0.03) 0%, transparent 100%);
+    border-top: 1px solid var(--border-subtle);
+    margin-top: 32px;
     scroll-margin-top: 90px;
 }
 
 .cnc-services-container {
-    max-width: 1200px;
+    max-width: 1280px;
     margin: 0 auto;
 }
 
 .cnc-services-header {
     text-align: center;
-    max-width: 680px;
-    margin: 0 auto 44px auto;
+    max-width: 640px;
+    margin: 0 auto 48px auto;
 }
 
 .cnc-services-badge {
-    display: inline-block;
-    background-color: #dbeafe;
-    color: #1d4ed8;
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(var(--primary-blue-rgb), 0.08);
+    color: var(--primary-blue);
+    border: 1px solid rgba(var(--primary-blue-rgb), 0.18);
+    font-size: 0.72rem;
     font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     padding: 5px 14px;
     border-radius: 999px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
 }
 
 .cnc-services-title {
-    font-size: 28px;
+    font-family: var(--font-heading);
+    font-size: clamp(1.65rem, 2.5vw, 2.15rem);
     font-weight: 800;
-    color: var(--text-main, #0f172a);
-    margin: 0 0 10px 0;
+    letter-spacing: -0.02em;
+    color: var(--text-main);
+    margin: 0 0 12px 0;
+    line-height: 1.25;
 }
 
 .cnc-services-subtitle {
-    font-size: 15px;
-    color: var(--text-muted, #475569);
+    font-size: 0.95rem;
+    color: var(--text-muted);
     margin: 0;
-    line-height: 1.7;
+    line-height: 1.65;
 }
 
 .cnc-services-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(310px, 390px));
+    justify-content: center;
     gap: 24px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 720px) {
+    #services-section {
+        padding: 48px 16px;
+    }
+
     .cnc-services-grid {
         grid-template-columns: 1fr;
     }
 }
 
+/* Service Card */
 .cnc-service-card {
     position: relative;
     overflow: hidden;
-    background-color: var(--bg-card, #ffffff);
-    border: 1px solid var(--border-subtle, #e2e8f0);
-    border-radius: 18px;
-    padding: 24px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    background-color: var(--bg-surface-opaque);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: var(--shadow-subtle);
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.cnc-service-card-body,
-.cnc-service-card .cnc-service-btn {
-    position: relative;
-    z-index: 2;
-}
-
-.cnc-service-card.has-bg-image {
-    background-color: #0b1329;
-    border-color: rgba(148, 163, 184, 0.28);
-    color: #ffffff;
-}
-
-.cnc-service-card.has-bg-image h3 {
-    color: #ffffff;
-}
-
-.cnc-service-card.has-bg-image p {
-    color: rgba(255, 255, 255, 0.86);
-}
-
-.cnc-service-card.has-bg-image .cnc-service-list li {
-    color: #e2e8f0;
-}
-
-.cnc-service-card.has-bg-image .cnc-service-btn {
-    background-color: #2563eb;
-    color: #ffffff;
-}
-
-.cnc-service-card.has-bg-image .cnc-service-btn:hover:not(:disabled) {
-    background-color: #1d4ed8;
-}
-
-.cnc-service-card-bg {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    background-size: cover;
-    background-position: center center;
-    background-repeat: no-repeat;
-    opacity: 0.92;
-}
-
-.cnc-service-card--cover.has-bg-image::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: linear-gradient(180deg, rgba(11, 19, 41, 0.56) 0%, rgba(11, 19, 41, 0.88) 100%);
-}
-
-.cnc-service-card--pos-center .cnc-service-card-bg {
-    background-position: center center;
-}
-
-.cnc-service-card--pos-top .cnc-service-card-bg {
-    background-position: center top;
-}
-
-.cnc-service-card--pos-bottom .cnc-service-card-bg {
-    background-position: center bottom;
-}
-
-.cnc-service-card--pos-left .cnc-service-card-bg {
-    background-position: left center;
-}
-
-.cnc-service-card--pos-right .cnc-service-card-bg,
-.cnc-service-card--pos-auto .cnc-service-card-bg {
-    background-position: right center;
-}
-
-body.rtl .cnc-service-card--pos-auto .cnc-service-card-bg {
-    background-position: left center;
-}
-
-.cnc-service-card-media {
-    position: relative;
-    z-index: 2;
-    width: 100%;
-    height: 170px;
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.04);
-}
-
-.cnc-service-card-img {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    border-radius: 10px;
-    display: block;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-top .cnc-service-card-media {
-    align-items: flex-start;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-top .cnc-service-card-img,
-.cnc-service-card--contain.cnc-service-card--pos-bottom .cnc-service-card-img {
-    max-height: 82%;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-bottom .cnc-service-card-media {
-    order: 2;
-    align-items: flex-end;
-    margin-top: 14px;
-    margin-bottom: 14px;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-bottom .cnc-service-card-body {
-    order: 1;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-bottom .cnc-service-btn {
-    order: 3;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-left .cnc-service-card-media {
-    justify-content: flex-start;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-right .cnc-service-card-media {
-    justify-content: flex-end;
-}
-
-.cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card-media {
-    justify-content: flex-end;
-}
-
-body.rtl .cnc-service-card--contain.cnc-service-card--pos-left .cnc-service-card-media {
-    justify-content: flex-end;
-}
-
-body.rtl .cnc-service-card--contain.cnc-service-card--pos-right .cnc-service-card-media {
-    justify-content: flex-start;
-}
-
-body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card-media {
-    justify-content: flex-end;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .cnc-service-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+    border-color: rgba(var(--primary-blue-rgb), 0.35);
+    box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(var(--primary-blue-rgb), 0.08);
 }
 
-.cnc-service-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
+.cnc-service-card-bg {
+    display: none;
+}
+
+.cnc-service-card-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
-    margin-bottom: 18px;
+    overflow: hidden;
+    background: #0b1329;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.cnc-service-card-media-blur {
+    position: absolute;
+    inset: -16px;
+    z-index: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(20px) brightness(0.65) saturate(1.15);
+    transform: scale(1.14);
+    pointer-events: none;
+}
+
+.cnc-service-card-img {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center center;
+    display: block;
+    transition: transform 0.35s ease;
+}
+
+.cnc-service-card:hover .cnc-service-card-img {
+    transform: scale(1.02);
+}
+
+.cnc-service-card--cover .cnc-service-card-img {
+    object-fit: cover;
+}
+
+.cnc-service-card--cover .cnc-service-card-media-blur {
+    display: none;
+}
+
+.cnc-service-card--pos-center .cnc-service-card-img,
+.cnc-service-card--pos-auto .cnc-service-card-img {
+    object-position: center center;
+}
+
+.cnc-service-card--pos-top .cnc-service-card-img {
+    object-position: center top;
+}
+
+.cnc-service-card--pos-bottom .cnc-service-card-img {
+    object-position: center bottom;
+}
+
+.cnc-service-card--pos-left .cnc-service-card-img {
+    object-position: left center;
+}
+
+.cnc-service-card--pos-right .cnc-service-card-img {
+    object-position: right center;
+}
+
+.cnc-service-card-body {
+    position: relative;
+    z-index: 2;
+    padding: 22px 24px 18px 24px;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+}
+
+.cnc-service-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.cnc-service-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 16px;
     font-weight: 700;
+    border: 1px solid transparent;
+}
+
+.cnc-service-icon svg {
+    width: 19px;
+    height: 19px;
+    stroke-width: 2;
 }
 
 .icon-blue {
-    background-color: #eff6ff;
+    background-color: rgba(37, 99, 235, 0.09);
+    border-color: rgba(37, 99, 235, 0.18);
     color: #2563eb;
 }
 
 .icon-amber {
-    background-color: #fffbeb;
+    background-color: rgba(217, 119, 6, 0.1);
+    border-color: rgba(217, 119, 6, 0.22);
     color: #d97706;
 }
 
 .icon-emerald {
-    background-color: #ecfdf5;
+    background-color: rgba(5, 150, 105, 0.09);
+    border-color: rgba(5, 150, 105, 0.2);
     color: #059669;
 }
 
+.dark-theme .icon-blue {
+    background-color: rgba(59, 130, 246, 0.15);
+    border-color: rgba(59, 130, 246, 0.28);
+    color: #60a5fa;
+}
+
+.dark-theme .icon-amber {
+    background-color: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.28);
+    color: #fbbf24;
+}
+
+.dark-theme .icon-emerald {
+    background-color: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.28);
+    color: #34d399;
+}
+
 .cnc-service-card h3 {
-    font-size: 18px;
+    font-family: var(--font-heading);
+    font-size: 1.08rem;
     font-weight: 700;
-    color: var(--text-main, #0f172a);
-    margin: 0 0 10px 0;
+    color: var(--text-main);
+    margin: 0;
+    line-height: 1.35;
 }
 
 .cnc-service-card p {
-    font-size: 14px;
-    color: var(--text-muted, #475569);
-    line-height: 1.7;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    line-height: 1.65;
     margin: 0 0 16px 0;
 }
 
 .cnc-service-list {
     list-style: none;
-    padding: 0;
-    margin: 0 0 22px 0;
-}
-
-.cnc-service-list li {
-    font-size: 13px;
-    color: var(--text-main, #334155);
-    margin-bottom: 8px;
+    padding: 14px 0 0 0;
+    margin: auto 0 0 0;
+    border-top: 1px solid var(--border-subtle);
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 8px;
 }
 
+.cnc-service-list li {
+    font-size: 0.82rem;
+    color: var(--text-main);
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    line-height: 1.45;
+}
+
 .cnc-service-list li::before {
-    content: "✓";
-    color: #10b981;
-    font-weight: 800;
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background-color: var(--primary-blue);
+    margin-top: 7px;
+    flex-shrink: 0;
+}
+
+.cnc-service-card-footer {
+    padding: 14px 24px 20px 24px;
+    margin-top: auto;
 }
 
 .cnc-service-btn {
     width: 100%;
     padding: 11px 16px;
-    background-color: #0f172a;
+    background-color: var(--bg-dark);
     color: #ffffff;
-    border: none;
-    border-radius: 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
     font-family: inherit;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.cnc-service-btn svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.2s ease;
 }
 
 .cnc-service-btn:hover:not(:disabled) {
-    background-color: #2563eb;
+    background-color: var(--primary-blue);
+    box-shadow: var(--shadow-blue);
+}
+
+.cnc-service-btn:hover:not(:disabled) svg {
+    transform: translateX(3px);
+}
+
+body.rtl .cnc-service-btn:hover:not(:disabled) svg {
+    transform: translateX(-3px) scaleX(-1);
 }
 
 .cnc-service-btn:disabled {
-    opacity: 0.75;
+    opacity: 0.65;
     cursor: default;
+}
+
+/* ==========================================================================
+   Service Request Modal — Clean Precision Dialog
+   ========================================================================== */
+@keyframes cncModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 #serviceModal.cnc-modal-backdrop {
@@ -6028,8 +6085,8 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
     position: fixed;
     inset: 0;
     z-index: 99999;
-    background-color: rgba(15, 23, 42, 0.65);
-    backdrop-filter: blur(4px);
+    background-color: rgba(2, 6, 23, 0.58);
+    backdrop-filter: blur(6px);
     align-items: center;
     justify-content: center;
     padding: 16px;
@@ -6040,273 +6097,302 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
 }
 
 .cnc-modal-box {
-    background-color: var(--bg-card, #ffffff);
-    border: 1px solid var(--border-subtle, #e2e8f0);
+    background-color: var(--bg-surface-opaque);
+    border: 1px solid var(--border-subtle);
     width: 100%;
-    max-width: 520px;
-    border-radius: 18px;
-    overflow: visible;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    max-width: 540px;
+    max-height: calc(100vh - 32px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px -12px rgba(2, 6, 23, 0.38);
+    animation: cncModalIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .cnc-modal-header {
-    background-color: #0f172a;
-    color: #ffffff;
-    padding: 16px 22px;
-    border-radius: 17px 17px 0 0;
+    background-color: var(--bg-surface-opaque);
+    color: var(--text-main);
+    padding: 20px 24px 16px 24px;
+    border-bottom: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.cnc-modal-header-main {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+
+.cnc-modal-header-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(var(--primary-blue-rgb), 0.1);
+    border: 1px solid rgba(var(--primary-blue-rgb), 0.18);
+    color: var(--primary-blue);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cnc-modal-header-icon svg {
+    width: 18px;
+    height: 18px;
 }
 
 .cnc-modal-header h3 {
     margin: 0;
-    font-size: 16px;
+    font-family: var(--font-heading);
+    font-size: 1.05rem;
     font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.3;
 }
 
 .cnc-modal-header p {
     margin: 3px 0 0 0;
-    font-size: 12px;
-    color: #cbd5e1;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.4;
 }
 
 .cnc-close-btn {
-    background-color: #1e293b;
-    color: #e2e8f0;
-    border: none;
+    background-color: transparent;
+    color: var(--text-muted);
+    border: 1px solid transparent;
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cnc-close-btn svg {
+    width: 17px;
+    height: 17px;
 }
 
 .cnc-close-btn:hover {
-    background-color: #334155;
-    color: #ffffff;
+    background-color: rgba(148, 163, 184, 0.14);
+    color: var(--text-main);
+}
+
+.cnc-modal-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1 1 auto;
 }
 
 .cnc-modal-body {
-    padding: 22px;
+    padding: 20px 24px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 .cnc-form-group {
-    margin-bottom: 14px;
+    margin-bottom: 0;
 }
 
 .cnc-form-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-@media (max-width: 600px) {
-    .cnc-form-row {
-        grid-template-columns: 1fr;
-    }
+    grid-template-columns: 1fr;
+    gap: 16px;
 }
 
 .cnc-form-group label {
     display: block;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--text-main, #334155);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-main);
     margin-bottom: 6px;
+    letter-spacing: 0.01em;
 }
 
 .cnc-input,
 .cnc-select,
 .cnc-textarea {
     width: 100%;
-    padding: 10px 12px;
-    border: 1px solid var(--border-subtle, #cbd5e1);
+    padding: 10px 13px;
+    border: 1px solid var(--border-subtle);
     border-radius: 10px;
     font-family: inherit;
-    font-size: 14px;
-    color: var(--text-main, #0f172a);
-    background-color: var(--bg-input, #ffffff);
+    font-size: 0.9rem;
+    color: var(--text-main);
+    background-color: var(--bg-base);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.cnc-input::placeholder,
+.cnc-textarea::placeholder {
+    color: var(--text-muted);
+    opacity: 0.75;
 }
 
 .cnc-input:focus,
 .cnc-select:focus,
 .cnc-textarea:focus {
     outline: none;
-    border-color: #2563eb;
+    border-color: var(--primary-blue);
+    background-color: var(--bg-surface-opaque);
+    box-shadow: 0 0 0 3px rgba(var(--primary-blue-rgb), 0.14);
+}
+
+.cnc-textarea {
+    resize: vertical;
+    min-height: 82px;
+    line-height: 1.55;
 }
 
 .cnc-modal-actions {
     display: flex;
+    align-items: center;
     gap: 10px;
-    margin-top: 16px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--border-subtle);
+    background-color: var(--bg-base);
+    flex-shrink: 0;
 }
 
 .cnc-submit-btn {
     flex: 1;
-    padding: 11px 16px;
-    background-color: #2563eb;
+    padding: 11px 18px;
+    background-color: var(--primary-blue);
     color: #ffffff;
     border: none;
     border-radius: 10px;
     font-family: inherit;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 0.9rem;
+    font-weight: 600;
     cursor: pointer;
+    box-shadow: 0 2px 8px rgba(var(--primary-blue-rgb), 0.22);
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
 
-.cnc-submit-btn:hover {
-    background-color: #1d4ed8;
+.cnc-submit-btn:hover:not(:disabled) {
+    background-color: var(--primary-blue-hover);
+    box-shadow: 0 4px 14px rgba(var(--primary-blue-rgb), 0.3);
+}
+
+.cnc-submit-btn:disabled {
+    opacity: 0.7;
+    cursor: wait;
 }
 
 .cnc-cancel-btn {
     padding: 11px 18px;
-    background-color: var(--bg-subtle, #f1f5f9);
-    color: var(--text-main, #334155);
-    border: 1px solid var(--border-subtle, #e2e8f0);
+    background-color: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
     border-radius: 10px;
     font-family: inherit;
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cnc-cancel-btn:hover {
+    background-color: rgba(148, 163, 184, 0.12);
+    color: var(--text-main);
 }
 
 .cnc-status-msg {
     display: none;
-    padding: 10px 12px;
+    padding: 11px 14px;
     border-radius: 10px;
-    font-size: 12px;
-    font-weight: 700;
-    margin-top: 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.5;
 }
 
 .cnc-status-success {
     display: block;
-    background-color: #ecfdf5;
+    background-color: rgba(16, 185, 129, 0.1);
     color: #047857;
-    border: 1px solid #a7f3d0;
+    border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+.dark-theme .cnc-status-success {
+    color: #6ee7b7;
 }
 
 .cnc-status-error {
     display: block;
-    background-color: #fef2f2;
+    background-color: rgba(239, 68, 68, 0.09);
     color: #b91c1c;
-    border: 1px solid #fecaca;
+    border: 1px solid rgba(239, 68, 68, 0.26);
 }
 
-.cnc-confirm-box {
-    margin-top: 12px;
-    padding: 14px;
-    border-radius: 12px;
-    background-color: #fffbeb;
-    border: 1px solid #fde68a;
+.dark-theme .cnc-status-error {
+    color: #fca5a5;
 }
 
-.cnc-confirm-text {
-    margin: 0 0 12px 0;
-    font-size: 13.5px;
-    font-weight: 700;
-    color: #92400e;
-    line-height: 1.6;
-}
-
-.cnc-confirm-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.cnc-confirm-btn-yes {
-    flex: 1;
-    padding: 9px 12px;
-    background-color: #059669;
-    color: #ffffff;
-    border: none;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.cnc-confirm-btn-yes:hover:not(:disabled) {
-    background-color: #047857;
-}
-
-.cnc-confirm-btn-no {
-    flex: 1;
-    padding: 9px 12px;
-    background-color: #ffffff;
-    color: #334155;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.cnc-confirm-btn-no:hover:not(:disabled) {
-    background-color: #f1f5f9;
-}
-
-.dark-theme .cnc-confirm-box {
-    background-color: rgba(217, 119, 6, 0.14);
-    border-color: rgba(251, 191, 36, 0.4);
-}
-
-.dark-theme .cnc-confirm-text {
-    color: #fde68a;
-}
-
-.dark-theme .cnc-confirm-btn-no {
-    background-color: transparent;
-    color: #e2e8f0;
-    border-color: rgba(255, 255, 255, 0.25);
-}
-
+/* Segmented Control for Individual vs Company */
 .cnc-requester-toggle {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 11px;
+    background-color: var(--bg-base);
+    border: 1px solid var(--border-subtle);
 }
 
 .cnc-requester-pill {
     display: flex !important;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 7px;
     margin-bottom: 0 !important;
-    padding: 9px 12px;
-    border: 1px solid var(--border-subtle, #cbd5e1);
-    border-radius: 10px;
-    background-color: var(--bg-subtle, #f8fafc);
-    color: var(--text-main, #334155);
-    font-size: 13px !important;
-    font-weight: 700 !important;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background-color: transparent;
+    color: var(--text-muted);
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
     cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    transition: all 0.16s ease;
 }
 
 .cnc-requester-pill input[type="radio"] {
-    accent-color: #2563eb;
-    margin: 0;
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.cnc-requester-pill svg {
+    width: 15px;
+    height: 15px;
 }
 
 .cnc-requester-pill.is-selected {
-    border-color: #2563eb;
-    background-color: #eff6ff;
-    color: #1d4ed8;
-}
-
-.dark-theme .cnc-requester-pill {
-    background-color: rgba(15, 23, 42, 0.5);
-    border-color: rgba(255, 255, 255, 0.18);
-    color: #e2e8f0;
+    background-color: var(--bg-surface-opaque);
+    border-color: var(--border-subtle);
+    color: var(--primary-blue);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .dark-theme .cnc-requester-pill.is-selected {
-    background-color: rgba(37, 99, 235, 0.22);
-    border-color: #3b82f6;
+    background-color: rgba(var(--primary-blue-rgb), 0.18);
+    border-color: rgba(var(--primary-blue-rgb), 0.35);
     color: #93c5fd;
 }
 
@@ -6319,16 +6405,17 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
     position: relative;
     display: flex;
     align-items: stretch;
-    border: 1px solid var(--border-subtle, #cbd5e1);
+    border: 1px solid var(--border-subtle);
     border-radius: 10px;
-    background-color: var(--bg-input, #ffffff);
+    background-color: var(--bg-base);
     direction: ltr;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .cnc-phone-row:focus-within {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    border-color: var(--primary-blue);
+    background-color: var(--bg-surface-opaque);
+    box-shadow: 0 0 0 3px rgba(var(--primary-blue-rgb), 0.14);
 }
 
 .cnc-phone-row.is-valid {
@@ -6343,36 +6430,38 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 0 10px;
+    padding: 0 12px;
     border: none;
-    border-right: 1px solid var(--border-subtle, #cbd5e1);
-    border-radius: 10px 0 0 10px;
-    background-color: var(--bg-subtle, #f8fafc);
-    color: var(--text-main, #0f172a);
+    border-right: 1px solid var(--border-subtle);
+    border-radius: 9px 0 0 9px;
+    background-color: rgba(148, 163, 184, 0.08);
+    color: var(--text-main);
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 0.84rem;
+    font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
+    transition: background-color 0.15s ease;
 }
 
 .cnc-country-btn:hover {
-    background-color: #e2e8f0;
+    background-color: rgba(148, 163, 184, 0.16);
 }
 
 .cnc-country-code {
-    font-size: 11px;
+    font-size: 0.72rem;
+    font-weight: 700;
     letter-spacing: 0.04em;
-    color: var(--primary-blue, #2563eb);
+    color: var(--primary-blue);
 }
 
 .cnc-country-dial {
-    font-size: 13px;
+    font-size: 0.84rem;
 }
 
 .cnc-country-caret {
     font-size: 11px;
-    color: var(--text-muted, #64748b);
+    color: var(--text-muted);
 }
 
 .cnc-phone-input {
@@ -6382,7 +6471,7 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
     flex: 1;
     min-width: 0;
     text-align: left !important;
-    padding-right: 32px !important;
+    padding-right: 34px !important;
 }
 
 .cnc-phone-ok {
@@ -6409,8 +6498,8 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
     left: 0;
     width: 280px;
     max-width: min(280px, 85vw);
-    background: var(--bg-card, #ffffff);
-    border: 1px solid var(--border-subtle, #cbd5e1);
+    background: var(--bg-surface-opaque);
+    border: 1px solid var(--border-subtle);
     border-radius: 12px;
     box-shadow: 0 18px 36px rgba(15, 23, 42, 0.22);
     z-index: 100001;
@@ -6420,17 +6509,17 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
 
 .cnc-country-search-wrap {
     padding: 8px;
-    border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+    border-bottom: 1px solid var(--border-subtle);
 }
 
 .cnc-country-search {
     width: 100%;
     padding: 7px 10px;
-    border: 1px solid var(--border-subtle, #cbd5e1);
+    border: 1px solid var(--border-subtle);
     border-radius: 8px;
-    font-size: 13px;
-    background: var(--bg-input, #ffffff);
-    color: var(--text-main, #0f172a);
+    font-size: 0.84rem;
+    background: var(--bg-base);
+    color: var(--text-main);
 }
 
 .cnc-country-list {
@@ -6448,17 +6537,17 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: var(--text-main, #0f172a);
+    color: var(--text-main);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 0.84rem;
     cursor: pointer;
     text-align: start;
 }
 
 .cnc-country-item:hover,
 .cnc-country-item.is-selected {
-    background-color: rgba(37, 99, 235, 0.1);
-    color: #2563eb;
+    background-color: rgba(var(--primary-blue-rgb), 0.1);
+    color: var(--primary-blue);
 }
 
 .cnc-country-item.is-filtered {
@@ -6466,9 +6555,9 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
 }
 
 .cnc-ci-code {
-    font-size: 11px;
+    font-size: 0.72rem;
     font-weight: 700;
-    color: var(--text-muted, #64748b);
+    color: var(--text-muted);
     min-width: 24px;
 }
 
@@ -6481,21 +6570,21 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
 
 .cnc-ci-dial {
     font-weight: 700;
-    font-size: 12px;
-    color: var(--text-muted, #64748b);
+    font-size: 0.78rem;
+    color: var(--text-muted);
 }
 
 .cnc-country-empty {
     padding: 14px;
     text-align: center;
-    font-size: 12px;
-    color: var(--text-muted, #64748b);
+    font-size: 0.8rem;
+    color: var(--text-muted);
 }
 
 .cnc-phone-note {
     display: none;
     margin: 5px 0 0 0;
-    font-size: 11.5px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: #dc2626;
 }
@@ -6504,27 +6593,43 @@ body.rtl .cnc-service-card--contain.cnc-service-card--pos-auto .cnc-service-card
     display: block;
 }
 
-.dark-theme .cnc-country-btn {
-    background-color: rgba(15, 23, 42, 0.65);
-    color: #f8fafc;
-}
-
-.dark-theme .cnc-country-pop {
-    background-color: #1e293b;
-}
-
-.dark-theme #services-section {
-    background-color: rgba(15, 23, 42, 0.45);
-}
-
-.dark-theme .cnc-service-card {
-    background-color: var(--bg-card, #1e293b);
-}
-
 .dark-theme .cnc-service-btn {
-    background-color: #2563eb;
+    background-color: var(--primary-blue);
 }
 
 .dark-theme .cnc-service-btn:hover:not(:disabled) {
-    background-color: #1d4ed8;
+    background-color: var(--primary-blue-hover);
+}
+
+/* Out-of-stock notice on product cards & product detail page */
+.product-stock-notice {
+    margin: 8px 0 6px 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background-color: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.28);
+    color: #b45309;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.product-stock-notice--detail {
+    display: inline-block;
+    margin: 10px 0 14px 0;
+    padding: 8px 14px;
+    font-size: 0.88rem;
+}
+
+.dark-theme .product-stock-notice {
+    background-color: rgba(245, 158, 11, 0.14);
+    border-color: rgba(251, 191, 36, 0.32);
+    color: #fcd34d;
+}
+
+.card-add-btn.is-disabled,
+.card-add-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    pointer-events: none;
 }

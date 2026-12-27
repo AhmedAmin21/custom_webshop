@@ -12,6 +12,27 @@ from frappe import _
 
 SLIDESHOW_NAME = "CNCLeaders Hero"
 
+DEFAULT_HERO_SLIDES = [
+    {
+        "eyebrow": "هندسة وحلول CNC فائقة الدقة",
+        "title": "أدوات قطع ومكونات صناعية مصممة لأعلى كفاءة تشغيل",
+        "subtitle": "الموزع المعتمد لبنط الراوتر الكاربيد، أدوات التفريز، ومستلزمات ماكينات الـ CNC ذات الجودة العالية.",
+        "link": "/catalog",
+        "image": "/assets/custom_webshop/images/assets/Aluminum%20and%20metal.jpeg",
+        "image_fit": "cover",
+        "image_position": "center",
+    },
+    {
+        "eyebrow": "أدوات قطع كاربيد متطورة",
+        "title": "بنط تفريز وأدوات توجيه كاربيد عالية التحمل",
+        "subtitle": "تشكيلة واسعة من بنط الألومنيوم والأخشاب والرخام بمختلف الأقطار والمواصفات المعتمدة.",
+        "link": "/catalog?tool_families=SEM,EM,FEM",
+        "image": "/assets/custom_webshop/images/assets/Wood%20and%20mdf.jpeg",
+        "image_fit": "cover",
+        "image_position": "center",
+    },
+]
+
 def _safe_url(url, default="/catalog"):
     """Allow only http(s), internal paths, tel: and mailto: links."""
     value = (url or "").strip()
@@ -53,6 +74,53 @@ def _get_or_create_slideshow():
         doc.insert()
         frappe.db.commit()
     return frappe.get_doc("Website Slideshow", SLIDESHOW_NAME)
+
+
+def _append_default_slides(doc):
+    """Append the 2 built-in default slides if they are not already present."""
+    item_meta = frappe.get_meta("Website Slideshow Item")
+    has_item_link = item_meta.has_field("item_link")
+    has_image_fit = item_meta.has_field("custom_image_fit")
+    has_image_position = item_meta.has_field("custom_image_position")
+
+    existing_images = {(row.image or "").strip() for row in (doc.slideshow_items or [])}
+    added = 0
+    for default_slide in DEFAULT_HERO_SLIDES:
+        if default_slide["image"] in existing_images:
+            continue
+        row = {
+            "image": default_slide["image"],
+            "heading": default_slide["title"],
+            "description": default_slide["eyebrow"],
+            "url": default_slide["subtitle"],
+        }
+        if has_item_link:
+            row["item_link"] = default_slide["link"]
+        if has_image_fit:
+            row["custom_image_fit"] = default_slide["image_fit"]
+        if has_image_position:
+            row["custom_image_position"] = default_slide["image_position"]
+        doc.append("slideshow_items", row)
+        added += 1
+    return added
+
+
+@frappe.whitelist()
+def restore_default_slides():
+    """Restore any missing built-in default hero slides into CNCLeaders Hero."""
+    frappe.only_for(["System Manager", "Website Manager"])
+    doc = _get_or_create_slideshow()
+    added = _append_default_slides(doc)
+    if added:
+        doc.flags.ignore_permissions = True
+        doc.save()
+        if not frappe.flags.in_test:
+            frappe.db.commit()
+    return {
+        "success": True,
+        "added": added,
+        "message": _("Default slides restored.") if added else _("Default slides are already present."),
+    }
 
 
 def _normalize_buttons(buttons):
@@ -199,6 +267,10 @@ def save_slide(
                 saved_row = item
                 break
     else:
+        # Preserve the 2 built-in default slides when the first custom slide is added
+        if not doc.slideshow_items:
+            _append_default_slides(doc)
+
         # Append new slide
         new_item = {
             "image": image,

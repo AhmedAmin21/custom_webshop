@@ -278,11 +278,17 @@ function initSlidePreview() {
                 preview.media.style.display = "flex";
                 preview.media.style.gridColumn = String(mediaCol);
                 preview.media.style.gridRow = "1";
-                preview.media.style.justifyContent = justify;
-                preview.media.style.alignItems = align;
+
+                const blurEl = document.getElementById("slide-preview-media-blur");
+                if (blurEl) {
+                    blurEl.style.backgroundImage = img ? `url('${img}')` : "";
+                }
 
                 if (preview.imgEl) {
-                    preview.imgEl.style.maxHeight = maxH;
+                    preview.imgEl.style.objectPosition =
+                        pos === "top" ? "center top"
+                            : pos === "bottom" ? "center bottom"
+                                : "center center";
                     if (img) {
                         preview.imgEl.src = img;
                         preview.imgEl.style.display = "block";
@@ -419,6 +425,22 @@ function initAdminSlideForm() {
     const cancelBtn = document.getElementById("cancel-slide-edit-btn");
     if (cancelBtn) {
         cancelBtn.addEventListener("click", resetSlideForm);
+    }
+
+    const restoreBtn = document.getElementById("restore-default-slides-btn");
+    if (restoreBtn) {
+        restoreBtn.addEventListener("click", () => {
+            restoreBtn.disabled = true;
+            Store.call("custom_webshop.api.slides.restore_default_slides")
+                .then(res => {
+                    Store.toast(res?.message || "Default slides restored.", "success");
+                    loadAdminSlides();
+                })
+                .catch(err => Store.toast(err.message || Store.t("error_generic"), "error"))
+                .finally(() => {
+                    restoreBtn.disabled = false;
+                });
+        });
     }
 
     setSlideButtonRows([{ label: "", url: "/catalog", style: "primary" }]);

@@ -53,7 +53,7 @@ const TRANSLATIONS = {
         payment_time_expired: "Reservation window expired",
         orders_title: "Purchase Orders",
         orders_subtitle: "", btn_add_to_cart: "Add to Cart",
-        btn_out_of_stock: "Out of Stock", btn_remove: "Remove", btn_details: "View Details",
+        btn_out_of_stock: "Currently unavailable, coming soon", btn_remove: "Remove", btn_details: "View Details",
         toast_cart_restored: "We put your basket back.",
         toast_added_cart: "Added to Cart!", toast_removed_cart: "Component removed from cart.",
         catalog_results: "Showing {count} components", catalog_no_results: "No components match your filters.",
@@ -176,7 +176,7 @@ const TRANSLATIONS = {
         cart_shipping_required: "Please select a shipping company and governorate.",
         cart_delivery_required: "Please fill in your name, phone, and shipping address.",
         stock_in: "In Stock",
-        stock_out: "Out of Stock",
+        stock_out: "Currently unavailable, coming soon",
         stock_low: "Low Stock: Only {qty} left",
         stock_backorder: "Available on backorder",
         nav_search_placeholder: "Search cutting tools, part codes, specs...",
@@ -196,7 +196,33 @@ const TRANSLATIONS = {
         filter_active: "Active Filters:",
         btn_apply_filters: "Show Results",
         btn_view_more_families: "View More Cutting Tools",
-        btn_view_more_cutting_tools: "View More Cutting Tools"
+        btn_view_more_cutting_tools: "View More Cutting Tools",
+        srv_badge: "Integrated Industrial Services",
+        srv_title: "CNCLeaders Technical & Industrial Services",
+        srv_subtitle: "We provide integrated solutions for workshops and factories — from CNC machine maintenance to precision cutting-tool resharpening and reconditioning.",
+        srv_cta_btn: "Request Service →",
+        srv_modal_title: "Technical / Maintenance Service Request",
+        srv_modal_subtitle: "The CNCLeaders team will contact you as soon as possible",
+        srv_label_type: "Requested Service",
+        srv_label_requester: "Requester Type",
+        srv_req_individual: "Individual",
+        srv_req_company: "Company / Factory",
+        srv_label_company: "Company / Factory Name *",
+        srv_ph_company: "e.g. Elite CNC & Wood Factory",
+        srv_label_name: "Full Name (3 parts) *",
+        srv_label_contact_name: "Contact Person Full Name (3 parts) *",
+        srv_ph_name: "e.g. Ahmed Sabry Amin",
+        srv_label_phone: "Phone / WhatsApp Number *",
+        srv_label_details: "Machine or Cutting Tools Details (optional)",
+        srv_ph_details: "Describe the machine model, issue, or tool sizes to resharpen...",
+        srv_btn_submit: "Submit Service Request",
+        srv_btn_submitting: "Submitting...",
+        srv_btn_cancel: "Cancel",
+        srv_err_company: "Please enter the company or factory name.",
+        srv_err_required: "Please enter your full name and phone number.",
+        srv_err_name_parts: "Please enter at least a 3-part full name (first, middle, and last name).",
+        srv_err_generic: "Something went wrong while submitting. Please try again.",
+        srv_success: "Your service request has been received! The CNCLeaders team will contact you shortly."
     },
     ar: {
         nav_home: "الرئيسية", nav_catalog: "جميع المنتجات", nav_services: "خدماتنا", nav_orders: "تتبع الطلبات", nav_admin: "لوحة التحكم",
@@ -245,7 +271,7 @@ const TRANSLATIONS = {
         payment_time_expired: "انتهت مهلة الحجز",
         orders_title: "طلبات الشراء",
         orders_subtitle: "", btn_add_to_cart: "أضف إلى السلة",
-        btn_out_of_stock: "نفذت الكمية", btn_remove: "إزالة", btn_details: "عرض التفاصيل",
+        btn_out_of_stock: "غير متوفر حاليا وسيتوفر قريبا", btn_remove: "إزالة", btn_details: "عرض التفاصيل",
         toast_cart_restored: "أعدنا سلتك كما تركتها.",
         toast_added_cart: "تمت الإضافة إلى السلة!", toast_removed_cart: "تم إزالة المكون من السلة.",
         catalog_results: "عرض {count} مكونات", catalog_no_results: "لا توجد مكونات تطابق معاييرك.",
@@ -370,7 +396,7 @@ const TRANSLATIONS = {
         cart_shipping_required: "يرجى اختيار شركة الشحن والمحافظة.",
         cart_delivery_required: "يرجى إدخال الاسم والهاتف وعنوان الشحن.",
         stock_in: "متوفر بالمخزن",
-        stock_out: "نفذت الكمية",
+        stock_out: "غير متوفر حاليا وسيتوفر قريبا",
         stock_low: "متبقي كمية محدودة: فقط {qty}",
         stock_backorder: "متاح للطلب المسبق",
         nav_search_placeholder: "ابحث عن أدوات القطع، الأكواد، المواصفات...",
@@ -390,7 +416,33 @@ const TRANSLATIONS = {
         filter_active: "الفلاتر المطبقة:",
         btn_apply_filters: "عرض النتائج",
         btn_view_more_families: "عرض المزيد من أدوات القطع",
-        btn_view_more_cutting_tools: "عرض المزيد من أدوات القطع"
+        btn_view_more_cutting_tools: "عرض المزيد من أدوات القطع",
+        srv_badge: "خدمات صناعية متكاملة",
+        srv_title: "خدمات CNCLeaders الفنية والصناعية",
+        srv_subtitle: "نقدم حلولاً متكاملة لدعم الورش والمصانع، بدءاً من صيانة الماكينات وحتى سنّ وإعادة تأهيل أدوات القطع بدقة عالية.",
+        srv_cta_btn: "اطلب الخدمة ←",
+        srv_modal_title: "طلب خدمة فنية / صيانة",
+        srv_modal_subtitle: "سيتواصل معك فريق CNCLeaders في اقرب وقت ممكن",
+        srv_label_type: "نوع الخدمة المطلوبة",
+        srv_label_requester: "صفة مقدم الطلب",
+        srv_req_individual: "فردي",
+        srv_req_company: "تابع لشركة / مصنع",
+        srv_label_company: "اسم الشركة / المصنع *",
+        srv_ph_company: "مثال: مصنع النخبة للأخشاب والـ CNC",
+        srv_label_name: "الاسم الثلاثي *",
+        srv_label_contact_name: "اسم المسؤول الثلاثي *",
+        srv_ph_name: "مثال: أحمد صبري أمين",
+        srv_label_phone: "رقم الهاتف / واتساب *",
+        srv_label_details: "تفاصيل الماكينة أو أدوات القطع (اختياري)",
+        srv_ph_details: "اكتب نوع الماكينة، العطل، أو عدد ومقاسات البنط المطلوب سنّها...",
+        srv_btn_submit: "إرسال طلب الخدمة",
+        srv_btn_submitting: "جاري الإرسال...",
+        srv_btn_cancel: "إلغاء",
+        srv_err_company: "يرجى إدخال اسم الشركة أو المصنع.",
+        srv_err_required: "يرجى إدخال الاسم الثلاثي ورقم الهاتف.",
+        srv_err_name_parts: "يرجى إدخال الاسم ثلاثياً على الأقل (الاسم الأول واسم الأب واسم العائلة).",
+        srv_err_generic: "حدث خطأ أثناء الإرسال. يرجى المحاولة مرة أخرى.",
+        srv_success: "تم استلام طلبك بنجاح! سيتواصل معك فريق CNCLeaders في اقرب وقت ممكن"
     }
 };
 
@@ -1174,11 +1226,14 @@ const Store = {
             return countries.find(c => c.code === target) || countries[0];
         };
 
+        const cleanDirectionMarks = (val) =>
+            String(val || "").replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "");
+
         const getRule = () => {
             const c = getCountry();
             return {
-                dial: c?.dial || "",
-                trunk: c?.trunk || "",
+                dial: String(c?.dial || "").replace(/\D/g, ""),
+                trunk: String(c?.trunk || "").replace(/\D/g, ""),
                 lengths: Array.isArray(c?.lengths) ? c.lengths : [],
                 max: c?.max_len || 0,
             };
@@ -1209,11 +1264,11 @@ const Store = {
         };
 
         const stripPrefixes = (raw, rule) => {
-            let out = String(raw || "").trimStart();
-            if (out.startsWith("+") && rule.dial && out.slice(1).startsWith(rule.dial)) {
-                out = out.slice(1 + rule.dial.length).replace(/^\s+/, "");
-            } else if (out.startsWith("00") && rule.dial && out.slice(2).startsWith(rule.dial)) {
-                out = out.slice(2 + rule.dial.length).replace(/^\s+/, "");
+            let out = cleanDirectionMarks(raw).trimStart();
+            if (out.startsWith("+") && rule.dial && out.slice(1).replace(/\s+/g, "").startsWith(rule.dial)) {
+                out = dropLeadingDigits(out.slice(1), rule.dial.length);
+            } else if (out.startsWith("00") && rule.dial && out.slice(2).replace(/\s+/g, "").startsWith(rule.dial)) {
+                out = dropLeadingDigits(out.slice(2), rule.dial.length);
             }
             if (rule.dial && rule.lengths.length) {
                 const digits = out.replace(/\D/g, "");
@@ -1231,11 +1286,11 @@ const Store = {
         };
 
         const getVerdict = (val) => {
-            const raw = String(val || "").trim();
+            const rule = getRule();
+            const raw = stripPrefixes(val, rule).trim();
             const digits = raw.replace(/\D/g, "");
             if (!digits) return "empty";
             if (!/^\+?[\d\s().-]*$/.test(raw)) return "malformed";
-            const rule = getRule();
             if (!rule.lengths.length) return digits.length >= 4 ? "ok" : "short";
             if (rule.lengths.includes(digits.length)) return "ok";
             return digits.length > rule.max ? "long" : "short";
@@ -1353,7 +1408,7 @@ const Store = {
             }
         });
 
-        inputEl.addEventListener("input", () => {
+        const normalizeInputValue = () => {
             const rule = getRule();
             const before = inputEl.value;
             const caret = inputEl.selectionStart;
@@ -1372,7 +1427,11 @@ const Store = {
             previousRaw = inputEl.value;
             paintState();
             if (typeof onChange === "function") onChange();
-        });
+        };
+
+        inputEl.addEventListener("input", normalizeInputValue);
+        inputEl.addEventListener("change", normalizeInputValue);
+        inputEl.addEventListener("blur", normalizeInputValue);
 
         const loadCountries = (lang) => this.fetchPhoneCountries(lang).then(payload => {
             if (payload.countries.length) {
@@ -1393,7 +1452,7 @@ const Store = {
 
         const setFullPhone = (fullPhone) => {
             const apply = () => {
-                const raw = String(fullPhone || "").trim();
+                const raw = cleanDirectionMarks(fullPhone).trim();
                 if (!raw) {
                     selectedCode = defaultCode;
                     inputEl.value = "";
@@ -1405,10 +1464,13 @@ const Store = {
                 if (raw.startsWith("+")) {
                     const digits = raw.slice(1).replace(/\D/g, "");
                     const matches = countries
-                        .filter(c => c.dial && digits.startsWith(c.dial))
-                        .sort((a, b) => b.dial.length - a.dial.length);
+                        .filter(c => {
+                            const d = String(c.dial || "").replace(/\D/g, "");
+                            return d && digits.startsWith(d);
+                        })
+                        .sort((a, b) => String(b.dial).length - String(a.dial).length);
                     if (matches.length) {
-                        const pref = matches.find(c => c.code === defaultCode && digits.startsWith(c.dial)) || matches[0];
+                        const pref = matches.find(c => c.code === defaultCode) || matches[0];
                         selectedCode = pref.code;
                     }
                 }

@@ -6,6 +6,13 @@
    ========================================================================== */
 
 (() => {
+    const LUCIDE_ICONS = {
+        "صيانة ⚙": "settings",
+        "سن بنط 🔧": "wrench",
+        "هندسة 📐": "compass",
+        "تركيب 🏭": "factory",
+    };
+
     const ICON_GLYPHS = {
         "صيانة ⚙": "⚙",
         "سن بنط 🔧": "🔧",
@@ -20,6 +27,7 @@
     };
 
     let adminServices = [];
+    let serviceWaSettings = null;
     let updatePreviewFn = null;
     let adminPhonePicker = null;
 
@@ -34,6 +42,9 @@
             sequence: document.getElementById("service-sequence"),
             isActive: document.getElementById("service-is-active"),
             notifyPhone: document.getElementById("service-notify-phone"),
+            notifyGroupJid: document.getElementById("service-notify-group-jid"),
+            notifyGroupName: document.getElementById("service-notify-group-name"),
+            waGroupSelect: document.getElementById("service-wa-group-select"),
             image: document.getElementById("service-image-url"),
             imageFit: document.getElementById("service-image-fit"),
             imagePos: document.getElementById("service-image-position"),
@@ -109,6 +120,7 @@
             const title = Store.escapeHtml(srv.service_title || "—");
             const desc = Store.escapeHtml(srv.description || "");
             const notifyPhone = Store.escapeHtml(srv.notify_phone || "");
+            const notifyGroup = Store.escapeHtml(srv.notify_group_name || srv.notify_group_jid || "");
             const bgImg = Store.escapeHtml(srv.background_image || "");
             const featuresCount = Array.isArray(srv.features) ? srv.features.length : 0;
             const active = Boolean(srv.is_active);
@@ -133,7 +145,7 @@
                 <td>
                     <div style="font-weight:700;font-size:0.92rem;">${title}</div>
                     ${desc ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px;max-width:340px;">${desc}</div>` : ""}
-                    <div style="font-size:0.74rem;color:var(--primary-blue);margin-top:4px;">${featuresCount} feature${featuresCount === 1 ? "" : "s"}${notifyPhone ? ` · <span dir="ltr" style="color:#059669;">WA: ${notifyPhone}</span>` : ""}</div>
+                    <div style="font-size:0.74rem;color:var(--primary-blue);margin-top:4px;">${featuresCount} feature${featuresCount === 1 ? "" : "s"}${notifyGroup ? ` · <span style="color:#059669;">Group: ${notifyGroup}</span>` : ""}${notifyPhone ? ` · <span dir="ltr" style="color:var(--text-muted);">Sender: ${notifyPhone}</span>` : ""}</div>
                 </td>
                 <td>
                     <button type="button" class="btn btn-secondary btn-sm svc-toggle-btn" data-name="${safeName}" data-active="${active ? 1 : 0}" title="Toggle Active / Hidden" style="padding:4px 8px;">
@@ -162,28 +174,100 @@
         if (window.lucide) lucide.createIcons({ nodes: [tbody] });
     }
 
+    function getDefaultWhatsAppConfig() {
+        const defaultPhone =
+            (serviceWaSettings?.sender_phone || "").trim() ||
+            adminServices.find(s => (s.notify_phone || "").trim())?.notify_phone ||
+            "";
+        const withGroup = adminServices.find(s => (s.notify_group_jid || "").trim());
+        const defaultGroupJid =
+            (serviceWaSettings?.default_group_jid || "").trim() ||
+            withGroup?.notify_group_jid ||
+            "";
+        return {
+            notifyPhone: defaultPhone,
+            notifyGroupJid: defaultGroupJid,
+            notifyGroupName: defaultGroupJid === withGroup?.notify_group_jid ? (withGroup?.notify_group_name || "") : "",
+        };
+    }
+
+    function loadServiceWhatsAppSettings() {
+        return Store.call("custom_webshop.api.services.get_service_whatsapp_settings")
+            .then(cfg => {
+                serviceWaSettings = cfg || {};
+                const baseUrlEl = document.getElementById("svc-wa-base-url");
+                const instEl = document.getElementById("svc-wa-instance");
+                const keyEl = document.getElementById("svc-wa-api-key");
+                const keyHint = document.getElementById("svc-wa-key-hint");
+                const senderEl = document.getElementById("svc-wa-default-sender");
+                const groupEl = document.getElementById("svc-wa-default-group");
+                const enabledEl = document.getElementById("svc-wa-enabled");
+                const badgeEl = document.getElementById("service-wa-settings-badge");
+
+                if (baseUrlEl) baseUrlEl.value = cfg.evolution_api_base_url || "";
+                if (instEl) instEl.value = cfg.evolution_instance_name || "";
+                if (keyEl) {
+                    keyEl.value = "";
+                    keyEl.placeholder = cfg.has_api_key ? "•••••••• (saved — leave blank to keep)" : "Enter API key";
+                }
+                if (keyHint) keyHint.textContent = cfg.has_api_key ? "(saved)" : "(required)";
+                if (senderEl) senderEl.value = cfg.sender_phone || "";
+                if (groupEl) groupEl.value = cfg.default_group_jid || "";
+                if (enabledEl) enabledEl.checked = Boolean(cfg.enabled);
+                if (badgeEl) {
+                    const ready = cfg.enabled && cfg.evolution_api_base_url && cfg.evolution_instance_name && cfg.has_api_key;
+                    badgeEl.textContent = ready
+                        ? `Connected (${cfg.evolution_instance_name})`
+                        : "Not configured yet";
+                    badgeEl.style.color = ready ? "#059669" : "#d97706";
+                }
+            })
+            .catch(() => {});
+    }
+
+    function applyDefaultWhatsAppToForm(fields) {
+        const defaults = getDefaultWhatsAppConfig();
+        if (defaults.notifyPhone) {
+            if (adminPhonePicker) adminPhonePicker.setFullPhone(defaults.notifyPhone);
+            else if (fields.notifyPhone) fields.notifyPhone.value = defaults.notifyPhone;
+        } else {
+            if (adminPhonePicker) adminPhonePicker.reset();
+            else if (fields.notifyPhone) fields.notifyPhone.value = "";
+        }
+        if (fields.notifyGroupJid) fields.notifyGroupJid.value = defaults.notifyGroupJid;
+        if (fields.notifyGroupName) fields.notifyGroupName.value = defaults.notifyGroupName;
+        if (fields.waGroupSelect) fields.waGroupSelect.value = defaults.notifyGroupJid;
+    }
+
     window.loadAdminServices = function() {
         const tbody = document.getElementById("admin-services-rows");
         if (tbody && !adminServices.length) {
             tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">Loading services…</td></tr>`;
         }
-        Store.call("custom_webshop.api.services.get_services", { include_inactive: 1 })
-            .then(data => {
-                adminServices = Array.isArray(data) ? data : [];
-                renderAdminServicesTable(adminServices);
-                const navServicesItem = document.getElementById("nav-services-item");
-                if (navServicesItem) {
-                    navServicesItem.style.display = adminServices.some(s => s.is_active) ? "" : "none";
+        Promise.allSettled([
+            loadServiceWhatsAppSettings(),
+            Store.call("custom_webshop.api.services.get_services", { include_inactive: 1 })
+                .then(data => {
+                    adminServices = Array.isArray(data) ? data : [];
+                    renderAdminServicesTable(adminServices);
+                    const navServicesItem = document.getElementById("nav-services-item");
+                    if (navServicesItem) {
+                        navServicesItem.style.display = adminServices.some(s => s.is_active) ? "" : "none";
+                    }
+                })
+                .catch(() => {
+                    adminServices = [];
+                    renderAdminServicesTable([]);
+                }),
+        ]).then(() => {
+            const fields = getServiceFormFields();
+            if (fields.editing && !fields.editing.value) {
+                if (fields.sequence) fields.sequence.value = nextSequenceValue();
+                if (!fields.notifyPhone?.value?.trim() && !fields.notifyGroupJid?.value?.trim()) {
+                    applyDefaultWhatsAppToForm(fields);
                 }
-                const fields = getServiceFormFields();
-                if (fields.editing && !fields.editing.value && fields.sequence) {
-                    fields.sequence.value = nextSequenceValue();
-                }
-            })
-            .catch(() => {
-                adminServices = [];
-                renderAdminServicesTable([]);
-            });
+            }
+        });
     };
 
     function resetServiceForm() {
@@ -198,8 +282,7 @@
         if (fields.imageFit) fields.imageFit.value = "contain";
         if (fields.imagePos) fields.imagePos.value = "auto";
         setServiceImage("", "");
-        if (adminPhonePicker) adminPhonePicker.reset();
-        else if (fields.notifyPhone) fields.notifyPhone.value = "";
+        applyDefaultWhatsAppToForm(fields);
         if (fields.heading) fields.heading.textContent = "Add Service Card";
         if (fields.submitBtn) {
             fields.submitBtn.innerHTML = '<i data-lucide="plus-circle" class="btn-icon"></i> Add Service';
@@ -226,6 +309,9 @@
         setServiceImage(srv.background_image || "", "");
         if (adminPhonePicker) adminPhonePicker.setFullPhone(srv.notify_phone || "");
         else if (fields.notifyPhone) fields.notifyPhone.value = srv.notify_phone || "";
+        if (fields.notifyGroupJid) fields.notifyGroupJid.value = srv.notify_group_jid || "";
+        if (fields.notifyGroupName) fields.notifyGroupName.value = srv.notify_group_name || "";
+        if (fields.waGroupSelect) fields.waGroupSelect.value = srv.notify_group_jid || "";
         if (fields.heading) fields.heading.textContent = "Edit Service Card";
         if (fields.submitBtn) {
             fields.submitBtn.innerHTML = '<i data-lucide="save" class="btn-icon"></i> Save Service Changes';
@@ -283,6 +369,7 @@
         const previewCard = document.getElementById("service-preview-card");
         const previewBg = document.getElementById("service-preview-bg");
         const previewMedia = document.getElementById("service-preview-media");
+        const previewMediaBlur = document.getElementById("service-preview-media-blur");
         const previewImg = document.getElementById("service-preview-img");
         const previewIcon = document.getElementById("service-preview-icon");
         const previewTitle = document.getElementById("service-preview-title");
@@ -295,8 +382,9 @@
             const colorVal = ["blue", "amber", "emerald"].includes(fields.accentColor?.value)
                 ? fields.accentColor.value
                 : "blue";
-            previewIcon.textContent = ICON_GLYPHS[iconVal] || "⚙";
+            previewIcon.innerHTML = `<i data-lucide="${LUCIDE_ICONS[iconVal] || "settings"}"></i>`;
             previewIcon.className = `cnc-service-icon icon-${colorVal}`;
+            if (window.lucide) lucide.createIcons({ nodes: [previewIcon] });
 
             const imgUrl = fields.image?.value?.trim() || "";
             const fit = fields.imageFit?.value === "cover" ? "cover" : "contain";
@@ -308,22 +396,21 @@
                     ? `cnc-service-card has-bg-image cnc-service-card--${fit} cnc-service-card--pos-${pos}`
                     : "cnc-service-card";
             }
-            if (previewBg && previewMedia && previewImg) {
-                if (imgUrl && fit === "cover") {
-                    previewBg.style.display = "block";
-                    previewBg.style.backgroundImage = `url('${imgUrl}')`;
-                    previewMedia.style.display = "none";
-                    previewImg.removeAttribute("src");
-                } else if (imgUrl && fit === "contain") {
-                    previewBg.style.display = "none";
-                    previewBg.style.backgroundImage = "";
+            if (previewBg) {
+                previewBg.style.display = "none";
+                previewBg.style.backgroundImage = "";
+            }
+            if (previewMedia && previewImg) {
+                if (imgUrl) {
                     previewMedia.style.display = "flex";
                     previewImg.src = imgUrl;
+                    if (previewMediaBlur) {
+                        previewMediaBlur.style.backgroundImage = fit === "contain" ? `url('${imgUrl}')` : "";
+                    }
                 } else {
-                    previewBg.style.display = "none";
-                    previewBg.style.backgroundImage = "";
                     previewMedia.style.display = "none";
                     previewImg.removeAttribute("src");
+                    if (previewMediaBlur) previewMediaBlur.style.backgroundImage = "";
                 }
             }
 
@@ -378,6 +465,111 @@
             cancelBtn.addEventListener("click", resetServiceForm);
         }
 
+        const waSettingsForm = document.getElementById("admin-service-wa-settings-form");
+        if (waSettingsForm) {
+            waSettingsForm.addEventListener("submit", e => {
+                e.preventDefault();
+                const saveBtn = document.getElementById("save-svc-wa-settings-btn");
+                const baseUrl = document.getElementById("svc-wa-base-url")?.value?.trim() || "";
+                const instanceName = document.getElementById("svc-wa-instance")?.value?.trim() || "";
+                const apiKey = document.getElementById("svc-wa-api-key")?.value?.trim() || "";
+                const defaultSender = document.getElementById("svc-wa-default-sender")?.value?.trim() || "";
+                const defaultGroup = document.getElementById("svc-wa-default-group")?.value?.trim() || "";
+                const enabled = document.getElementById("svc-wa-enabled")?.checked ? 1 : 0;
+
+                if (defaultGroup && !defaultGroup.endsWith("@g.us")) {
+                    Store.toast("Default Target Group ID must end with @g.us.", "error");
+                    return;
+                }
+
+                if (saveBtn) saveBtn.disabled = true;
+                Store.call("custom_webshop.api.services.save_service_whatsapp_settings", {
+                    enabled,
+                    evolution_api_base_url: baseUrl,
+                    evolution_instance_name: instanceName,
+                    evolution_api_key: apiKey || null,
+                    sender_phone: defaultSender,
+                    default_group_jid: defaultGroup,
+                })
+                    .then(() => {
+                        Store.toast("Dedicated Services WhatsApp settings saved!", "success");
+                        return loadServiceWhatsAppSettings();
+                    })
+                    .then(() => {
+                        const fields = getServiceFormFields();
+                        if (fields.editing && !fields.editing.value) {
+                            applyDefaultWhatsAppToForm(fields);
+                        }
+                    })
+                    .catch(err => Store.toast(err.message || "Failed to save WhatsApp settings.", "error"))
+                    .finally(() => {
+                        if (saveBtn) saveBtn.disabled = false;
+                    });
+            });
+        }
+
+        const loadGroupsBtn = document.getElementById("load-wa-groups-btn");
+        const testGroupBtn = document.getElementById("test-wa-group-btn");
+        const waGroupSelect = document.getElementById("service-wa-group-select");
+        const groupJidInput = document.getElementById("svc-wa-default-group");
+        const senderInput = document.getElementById("svc-wa-default-sender");
+
+        if (waGroupSelect) {
+            waGroupSelect.addEventListener("change", () => {
+                if (groupJidInput) groupJidInput.value = waGroupSelect.value || "";
+            });
+        }
+
+        if (loadGroupsBtn) {
+            loadGroupsBtn.addEventListener("click", () => {
+                const senderPhone = senderInput?.value?.trim() || "";
+                loadGroupsBtn.disabled = true;
+                Store.call("custom_webshop.api.services.get_whatsapp_groups", { sender_phone: senderPhone })
+                    .then(res => {
+                        const groups = Array.isArray(res?.groups) ? res.groups : [];
+                        if (!groups.length) {
+                            Store.toast("No WhatsApp groups found on this Evolution API instance.", "info");
+                            return;
+                        }
+                        if (waGroupSelect) {
+                            const currentVal = groupJidInput?.value?.trim() || "";
+                            waGroupSelect.innerHTML = `<option value="">— Select WhatsApp Group (${groups.length}) —</option>` +
+                                groups.map(g => `<option value="${Store.escapeHtml(g.jid)}" data-subject="${Store.escapeHtml(g.subject)}">${Store.escapeHtml(g.subject)}</option>`).join("");
+                            waGroupSelect.style.display = "block";
+                            if (currentVal) waGroupSelect.value = currentVal;
+                        }
+                        Store.toast(`Loaded ${groups.length} WhatsApp group(s) from ${res.instance || "Evolution API"}.`, "success");
+                    })
+                    .catch(err => Store.toast(err.message || "Could not load WhatsApp groups.", "error"))
+                    .finally(() => {
+                        loadGroupsBtn.disabled = false;
+                    });
+            });
+        }
+
+        if (testGroupBtn) {
+            testGroupBtn.addEventListener("click", () => {
+                const groupJid = groupJidInput?.value?.trim() || "";
+                if (!groupJid || !groupJid.endsWith("@g.us")) {
+                    Store.toast("Enter or select a valid WhatsApp Group ID ending with @g.us first.", "error");
+                    groupJidInput?.focus();
+                    return;
+                }
+                const senderPhone = senderInput?.value?.trim() || "";
+                testGroupBtn.disabled = true;
+                Store.call("custom_webshop.api.services.send_test_whatsapp_group_message", {
+                    group_jid: groupJid,
+                    sender_phone: senderPhone,
+                    service_title: "Webshop Services",
+                })
+                    .then(res => Store.toast(res?.message || "Test message sent!", "success"))
+                    .catch(err => Store.toast(err.message || "Failed to send test message.", "error"))
+                    .finally(() => {
+                        testGroupBtn.disabled = false;
+                    });
+            });
+        }
+
         if (tbody) {
             tbody.addEventListener("click", e => {
                 const editBtn = e.target.closest(".svc-edit-btn");
@@ -423,6 +615,15 @@
             const notifyPhone = adminPhonePicker ? adminPhonePicker.getFullValue() : (fields.notifyPhone?.value?.trim() || "");
             const notifyCountry = adminPhonePicker ? adminPhonePicker.getCountryCode() : "EG";
             const notifyCountryName = adminPhonePicker ? adminPhonePicker.getCountryName() : "Egypt";
+            const notifyGroupJid = fields.notifyGroupJid?.value?.trim() || "";
+            const notifyGroupName = fields.notifyGroupName?.value?.trim() || "";
+
+            if (notifyGroupJid && !notifyGroupJid.endsWith("@g.us")) {
+                Store.toast("WhatsApp Group ID must end with @g.us.", "error");
+                fields.notifyGroupJid?.focus();
+                if (btn) btn.disabled = false;
+                return;
+            }
 
             Store.call("custom_webshop.api.services.save_service", {
                 service_title: serviceTitle,
@@ -435,6 +636,8 @@
                 notify_phone: notifyPhone,
                 notify_phone_country: notifyCountry,
                 notify_phone_country_name: notifyCountryName,
+                notify_group_jid: notifyGroupJid,
+                notify_group_name: notifyGroupName,
                 background_image: fields.image?.value?.trim() || "",
                 image_fit: fields.imageFit?.value || "contain",
                 image_position: fields.imagePos?.value || "auto",

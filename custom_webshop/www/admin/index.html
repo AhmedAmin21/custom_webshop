@@ -179,6 +179,7 @@
                                             </select>
                                         </div>
                                     </div>
+                                    <p style="font-size:0.74rem; color:var(--text-muted); margin:6px 0 0;">Standard size: <strong>1600×600px (16:6)</strong>. Non-standard images automatically fit inside a uniform frame without ugly gaps.</p>
                                 </div>
                                 <div style="display:flex; gap:8px; margin-top:16px;">
                                     <button type="submit" id="slide-submit-btn" class="btn btn-primary" style="flex:1;">
@@ -202,8 +203,9 @@
                                         <div id="slide-preview-subtitle" style="font-size:0.78rem;color:rgba(255,255,255,0.75);line-height:1.5;margin-bottom:12px;">Subtitle description goes here.</div>
                                         <div id="slide-preview-buttons" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
                                     </div>
-                                    <div id="slide-preview-media" style="position:relative;z-index:2;width:100%;height:100%;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;">
-                                        <img id="slide-preview-img" src="" alt="Slide preview" style="display:none;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:8px;">
+                                    <div id="slide-preview-media" style="position:relative;z-index:2;width:100%;aspect-ratio:16/10;max-height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.12);">
+                                        <div class="hero-slide-media-blur" id="slide-preview-media-blur"></div>
+                                        <img id="slide-preview-img" src="" alt="Slide preview" style="position:relative;z-index:1;display:none;width:100%;height:100%;object-fit:contain;">
                                     </div>
                                 </div>
                                 <p style="font-size:0.75rem;color:var(--text-muted);margin-top:6px;">Preview updates as you type.</p>
@@ -211,7 +213,12 @@
                         </div>
 
                         <!-- Slide management list -->
-                        <h4 class="specs-table-title">Live Slide Carousel Registry</h4>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap;">
+                            <h4 class="specs-table-title" style="margin:0;">Live Slide Carousel Registry</h4>
+                            <button type="button" id="restore-default-slides-btn" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;padding:6px 12px;">
+                                <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i> Restore Default Slides
+                            </button>
+                        </div>
                         <div class="table-responsive">
                             <table class="admin-table">
                                 <thead>
@@ -327,6 +334,65 @@
                             <p style="font-size:0.85rem; color:var(--text-muted); width:100%;">Add, edit, reorder, or show/hide technical services displayed on the shop home page.</p>
                         </div>
 
+                        <!-- Dedicated Evolution API Settings for Services (isolated from other apps) -->
+                        <details id="service-wa-settings-panel" style="margin-bottom:24px; border:1px solid var(--border-subtle); border-radius:12px; background:var(--bg-base, #f8fafc); padding:14px 18px;">
+                            <summary style="cursor:pointer; font-weight:700; font-size:0.9rem; display:flex; align-items:center; justify-content:space-between; list-style:none;">
+                                <span style="display:inline-flex; align-items:center; gap:8px;">
+                                    <i data-lucide="message-square" style="width:16px; height:16px; color:var(--primary-blue);"></i>
+                                    Dedicated Services WhatsApp (Evolution API) Settings
+                                </span>
+                                <span id="service-wa-settings-badge" style="font-size:0.74rem; font-weight:600; color:var(--text-muted);">Click to configure</span>
+                            </summary>
+                            <form id="admin-service-wa-settings-form" style="margin-top:14px; padding-top:14px; border-top:1px dashed var(--border-subtle);">
+                                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label for="svc-wa-base-url">Evolution API Base URL *</label>
+                                        <input type="url" id="svc-wa-base-url" dir="ltr" placeholder="https://evo.example.com" class="form-input">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label for="svc-wa-instance">Evolution Instance Name *</label>
+                                        <input type="text" id="svc-wa-instance" dir="ltr" placeholder="e.g. services-bot" class="form-input">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label for="svc-wa-api-key">Evolution API Key <small id="svc-wa-key-hint" style="color:var(--text-muted); font-weight:400;"></small></label>
+                                        <input type="password" id="svc-wa-api-key" dir="ltr" placeholder="Enter API key" autocomplete="new-password" class="form-input">
+                                    </div>
+                                </div>
+                                <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:12px; margin-top:12px; align-items:end;">
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label for="svc-wa-default-sender">Sender WhatsApp Phone</label>
+                                        <input type="tel" id="svc-wa-default-sender" dir="ltr" placeholder="+201012345678" class="form-input">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                                            <label for="svc-wa-default-group" style="margin:0;">Target WhatsApp Group ID <small style="color:var(--text-muted); font-weight:400;">(all services)</small></label>
+                                            <div style="display:flex; gap:4px;">
+                                                <button type="button" class="btn btn-secondary btn-sm" id="load-wa-groups-btn" style="padding:3px 8px; font-size:0.72rem; display:inline-flex; align-items:center; gap:4px;">
+                                                    <i data-lucide="refresh-cw" style="width:12px; height:12px;"></i> Load Groups
+                                                </button>
+                                                <button type="button" class="btn btn-secondary btn-sm" id="test-wa-group-btn" style="padding:3px 8px; font-size:0.72rem; display:inline-flex; align-items:center; gap:4px;">
+                                                    <i data-lucide="send" style="width:12px; height:12px;"></i> Test
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <select id="service-wa-group-select" class="form-input" style="display:none; margin-bottom:6px; font-size:0.82rem; padding:6px 8px;">
+                                            <option value="">— Select WhatsApp Group —</option>
+                                        </select>
+                                        <input type="text" id="svc-wa-default-group" dir="ltr" placeholder="120363XXXXXXXXXXXX@g.us" class="form-input">
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:12px;">
+                                        <label style="display:inline-flex; align-items:center; gap:6px; margin:0; font-size:0.82rem; font-weight:600; cursor:pointer;">
+                                            <input type="checkbox" id="svc-wa-enabled" checked style="width:15px; height:15px; accent-color:var(--primary-blue);">
+                                            <span>Enabled</span>
+                                        </label>
+                                        <button type="submit" id="save-svc-wa-settings-btn" class="btn btn-primary btn-sm" style="padding:8px 16px;">
+                                            <i data-lucide="save" style="width:14px; height:14px;"></i> Save Settings
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </details>
+
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:32px; border-bottom:1px dashed var(--border-subtle); padding-bottom:32px;">
                             <form id="admin-add-service-form" class="delivery-form" style="margin:0;">
                                 <input type="hidden" id="service-editing-name">
@@ -380,11 +446,6 @@
                                     </div>
                                 </div>
 
-                                <div class="form-group" id="adminServicePhonePicker" style="margin-top:12px;">
-                                    <label for="service-notify-phone">Notification WhatsApp Phone <small style="color:var(--text-muted); font-weight:400;">(optional — receives request alerts)</small></label>
-                                    <input type="tel" id="service-notify-phone" dir="ltr" placeholder="100 123 4567" class="form-input">
-                                </div>
-
                                 <div class="form-group" style="margin-top:12px;">
                                     <label>Card Background Image <small style="color:var(--text-muted); font-weight:400;">(optional)</small></label>
                                     <input type="hidden" id="service-image-url">
@@ -426,6 +487,7 @@
                                             </select>
                                         </div>
                                     </div>
+                                    <p style="font-size:0.74rem; color:var(--text-muted); margin:6px 0 0;">Standard size: <strong>800×450px (16:9)</strong>. Non-standard images automatically fit inside the uniform 16:9 card frame.</p>
                                 </div>
 
                                 <div style="display:flex; gap:8px; margin-top:16px;">
@@ -445,17 +507,27 @@
                                     <div class="cnc-service-card" id="service-preview-card">
                                         <div class="cnc-service-card-bg" id="service-preview-bg" style="display:none;"></div>
                                         <div class="cnc-service-card-media" id="service-preview-media" style="display:none;">
+                                            <div class="cnc-service-card-media-blur" id="service-preview-media-blur"></div>
                                             <img class="cnc-service-card-img" id="service-preview-img" src="" alt="Service image preview">
                                         </div>
                                         <div class="cnc-service-card-body">
-                                            <div class="cnc-service-icon icon-blue" id="service-preview-icon">⚙</div>
-                                            <h3 id="service-preview-title">عنوان الخدمة</h3>
+                                            <div class="cnc-service-card-head">
+                                                <div class="cnc-service-icon icon-blue" id="service-preview-icon">
+                                                    <i data-lucide="settings"></i>
+                                                </div>
+                                                <h3 id="service-preview-title">عنوان الخدمة</h3>
+                                            </div>
                                             <p id="service-preview-description">وصف الخدمة يظهر هنا بالشكل الفعلي على المتجر.</p>
                                             <ul class="cnc-service-list" id="service-preview-features">
                                                 <li>ميزة الخدمة الأولى</li>
                                             </ul>
                                         </div>
-                                        <button type="button" class="cnc-service-btn" disabled>اطلب الخدمة ←</button>
+                                        <div class="cnc-service-card-footer">
+                                            <button type="button" class="cnc-service-btn" disabled>
+                                                <span>اطلب الخدمة</span>
+                                                <i data-lucide="arrow-right"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                                 <p style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Preview updates as you type.</p>

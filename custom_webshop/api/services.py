@@ -6,11 +6,12 @@ and manager-restricted CRUD endpoints for /admin.
 """
 
 import json
+import re
 from urllib.parse import quote
 
 import frappe
 from frappe import _
-from frappe.utils import cint, escape_html, format_datetime, now_datetime
+from frappe.utils import add_to_date, cint, escape_html, format_datetime, get_url_to_form, now_datetime
 
 from custom_webshop.custom_webshop.doctype.webshop_service.webshop_service import (
 	VALID_ACCENT_COLORS,
@@ -88,6 +89,8 @@ def _serialize_service(doc, include_private=False):
 	}
 	if include_private:
 		data["notify_phone"] = doc.get("notify_phone") or ""
+		data["notify_group_jid"] = doc.get("notify_group_jid") or ""
+		data["notify_group_name"] = doc.get("notify_group_name") or ""
 	return data
 
 
@@ -112,7 +115,7 @@ def get_services(include_inactive=0):
 		"creation",
 	]
 	if is_admin:
-		fields.append("notify_phone")
+		fields.extend(["notify_phone", "notify_group_jid", "notify_group_name"])
 
 	rows = frappe.get_all(
 		"Webshop Service",
@@ -135,6 +138,8 @@ def save_service(
 	notify_phone="",
 	notify_phone_country="EG",
 	notify_phone_country_name=None,
+	notify_group_jid="",
+	notify_group_name="",
 	background_image="",
 	image_fit="contain",
 	image_position="auto",
@@ -171,6 +176,8 @@ def save_service(
 	doc.sequence = clean_seq
 	doc.is_active = clean_active
 	doc.notify_phone = (notify_phone or "").strip()
+	doc.notify_group_jid = (notify_group_jid or "").strip()
+	doc.notify_group_name = (notify_group_name or "").strip()
 	doc.flags.notify_phone_country = (notify_phone_country or "EG").strip().upper()
 	doc.flags.notify_phone_country_name = notify_phone_country_name
 	doc.flags.ignore_permissions = True
@@ -493,72 +500,365 @@ def _link_lead_to_existing_contact(contact_name, lead_doc):
 
 
 def _resolve_whatsapp_credentials():
-	"""Return (base_url, instance, api_key, timeout) from configured settings or None."""
-	from custom_webshop.signup import settings
-
-	base_url = settings.get("evolution_api_base_url")
-	instance = settings.get("evolution_instance_name")
-	api_key = settings.get_evolution_api_key()
-	timeout = settings.get_int("evolution_api_timeout_seconds") or 15
-	if base_url and instance and api_key:
-		return base_url, instance, api_key, timeout
-
-	if frappe.db.exists("DocType", "Resharpening WhatsApp Settings"):
-		try:
-			rs = frappe.get_single("Resharpening WhatsApp Settings")
-			rs_url = (rs.get("evoapi_url") or "").strip()
-			rs_instance = (rs.get("evoapi_instance_id") or "").strip()
-			rs_key = rs.get_password("evoapi_token", raise_exception=False)
-			if rs_url and rs_instance and rs_key:
-				return rs_url, rs_instance, rs_key, timeout
-		except Exception:
-			pass
-
+	"""Return (base_url, instance, api_key, timeout) exclusively from Webshop Service WhatsApp Settings."""
+	if not frappe.db.exists("DocType", "Webshop Service WhatsApp Settings"):
+		return None
+	try:
+		cfg = frappe.get_single("Webshop Service WhatsApp Settings")
+		if not cint(cfg.get("enabled")):
+			return None
+		base_url = (cfg.get("evolution_api_base_url") or "").strip().rstrip("/")
+		instance = (cfg.get("evolution_instance_name") or "").strip()
+		api_key = cfg.get_password("evolution_api_key", raise_exception=False)
+		timeout = cint(cfg.get("timeout_seconds")) or 15
+		if base_url and instance and api_key:
+			return base_url, instance, api_key, timeout
+	except Exception:
+		pass
 	return None
 
 
-def _send_service_whatsapp_notification(notify_phone, message_text):
-	"""Send service request details via Evolution API WhatsApp without failing Lead creation."""
+RETRY_BACKOFF_MINUTES = (2, 5, 15, 30, 60, 120)
+DESK_FALLBACK_ROLES = ("Website Manager", "Sales Manager")
+
+
+def _notify_desk_managers_whatsapp_failed(outbox_doc, error_msg):
+	"""Create an offline-safe Frappe Desk Bell notification (no email) on WhatsApp failure."""
+	try:
+		role_users = frappe.get_all(
+			"Has Role",
+			filters={"role": ["in", list(DESK_FALLBACK_ROLES)], "parenttype": "User"},
+			pluck="parent",
+		)
+		if not role_users:
+			return
+		active_users = frappe.get_all(
+			"User",
+			filters={"name": ["in", list(set(role_users))], "enabled": 1, "user_type": "System User"},
+			pluck="name",
+		)
+		ref_doctype = outbox_doc.reference_doctype or "Webshop WhatsApp Outbox"
+		ref_name = outbox_doc.reference_name or outbox_doc.name
+		subject = _("WhatsApp alert pending retry for {0} ({1})").format(
+			ref_name, outbox_doc.recipient_label or outbox_doc.recipient_jid
+		)
+		for user in active_users:
+			notif = frappe.new_doc("Notification Log")
+			notif.for_user = user
+			notif.type = "Alert"
+			notif.document_type = ref_doctype
+			notif.document_name = ref_name
+			notif.subject = subject
+			notif.email_content = (
+				f"<p>Evolution API could not deliver the WhatsApp notification for "
+				f"<strong>{escape_html(ref_name)}</strong>. It is queued for automatic retry "
+				f"(Outbox: {escape_html(outbox_doc.name)}).</p>"
+				f"<p><strong>Error:</strong> {escape_html(str(error_msg or '')[:300])}</p>"
+			)
+			notif.flags.ignore_permissions = True
+			notif.insert(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(
+			title="custom_webshop: Desk fallback notification failed",
+			message=frappe.get_traceback(),
+		)
+
+
+def _resolve_default_group_jid():
+	"""Return fallback WhatsApp group JID configured in Webshop Service WhatsApp Settings."""
+	if not frappe.db.exists("DocType", "Webshop Service WhatsApp Settings"):
+		return ""
+	try:
+		val = (frappe.db.get_single_value("Webshop Service WhatsApp Settings", "default_group_jid") or "").strip()
+		if val.endswith("@g.us"):
+			return val
+	except Exception:
+		pass
+	return ""
+
+
+def _resolve_default_sender_phone():
+	"""Return default sender phone configured in Webshop Service WhatsApp Settings."""
+	if not frappe.db.exists("DocType", "Webshop Service WhatsApp Settings"):
+		return ""
+	try:
+		return (frappe.db.get_single_value("Webshop Service WhatsApp Settings", "sender_phone") or "").strip()
+	except Exception:
+		return ""
+
+
+@frappe.whitelist()
+def get_service_whatsapp_settings():
+	"""Return dedicated Webshop Service WhatsApp Settings for /admin."""
+	frappe.only_for(ADMIN_ROLES)
+	if not frappe.db.exists("DocType", "Webshop Service WhatsApp Settings"):
+		return {}
+	cfg = frappe.get_single("Webshop Service WhatsApp Settings")
+	has_key = bool(cfg.get_password("evolution_api_key", raise_exception=False))
+	return {
+		"enabled": 1 if cint(cfg.get("enabled")) else 0,
+		"evolution_api_base_url": (cfg.get("evolution_api_base_url") or "").strip(),
+		"evolution_instance_name": (cfg.get("evolution_instance_name") or "").strip(),
+		"has_api_key": has_key,
+		"sender_phone": (cfg.get("sender_phone") or "").strip(),
+		"default_group_jid": (cfg.get("default_group_jid") or "").strip(),
+		"timeout_seconds": cint(cfg.get("timeout_seconds")) or 15,
+	}
+
+
+@frappe.whitelist()
+def save_service_whatsapp_settings(
+	enabled=1,
+	evolution_api_base_url="",
+	evolution_instance_name="",
+	evolution_api_key=None,
+	sender_phone="",
+	default_group_jid="",
+	timeout_seconds=15,
+):
+	"""Save dedicated Webshop Service WhatsApp Settings from /admin."""
+	frappe.only_for(ADMIN_ROLES)
+	cfg = frappe.get_single("Webshop Service WhatsApp Settings")
+	cfg.enabled = 1 if cint(enabled) else 0
+	raw_url = (evolution_api_base_url or "").strip().rstrip("/")
+	cfg.evolution_api_base_url = re.sub(r"/manager/?$", "", raw_url, flags=re.IGNORECASE).rstrip("/")
+	cfg.evolution_instance_name = (evolution_instance_name or "").strip()
+	if evolution_api_key is not None and str(evolution_api_key).strip():
+		cfg.evolution_api_key = str(evolution_api_key).strip()
+	cfg.sender_phone = (sender_phone or "").strip()
+	cfg.default_group_jid = (default_group_jid or "").strip()
+	cfg.timeout_seconds = cint(timeout_seconds) or 15
+	cfg.flags.ignore_permissions = True
+	cfg.save(ignore_permissions=True)
+	if not frappe.flags.in_test:
+		frappe.db.commit()
+	return {"success": True, "message": _("Service WhatsApp settings saved.")}
+
+
+def _resolve_sender_instance(base_url, default_instance, api_key, sender_phone, timeout=10):
+	"""Pick the Evolution API instance matching sender_phone, or fall back to default_instance."""
+	from custom_webshop.signup import whatsapp
+
+	if not (sender_phone or "").strip():
+		return default_instance
+	return whatsapp.resolve_instance_for_phone(
+		base_url,
+		api_key,
+		sender_phone,
+		default_instance=default_instance,
+		timeout=min(timeout, 10),
+	)
+
+
+def _send_service_whatsapp_notification(recipient, message_text, sender_phone=""):
+	"""Send service request details via Evolution API (supports Group JID or E.164 phone)."""
 	from custom_webshop.signup import whatsapp
 	from custom_webshop.signup.identity import try_to_e164
 
-	dest_e164 = try_to_e164(notify_phone)
-	if not dest_e164:
-		return False, "invalid_phone"
+	raw_dest = (recipient or "").strip()
+	if raw_dest.endswith("@g.us"):
+		dest = raw_dest
+	else:
+		dest = try_to_e164(raw_dest)
+		if not dest:
+			return False, "invalid_phone", "", "Invalid recipient phone/group JID"
 
 	creds = _resolve_whatsapp_credentials()
 	if not creds:
+		err = "Missing/unreadable Evolution API credentials"
 		frappe.log_error(
 			title="custom_webshop: WhatsApp notification skipped (missing/unreadable Evolution API key)",
-			message=f"Destination: {dest_e164}\n{message_text}",
+			message=f"Destination: {dest}\n{message_text}",
 		)
-		return False, "not_configured"
+		return False, "not_configured", "", err
 
-	base_url, instance, api_key, timeout = creds
+	base_url, default_instance, api_key, timeout = creds
+	instance = _resolve_sender_instance(base_url, default_instance, api_key, sender_phone, timeout=timeout)
 	try:
-		whatsapp.send_text(base_url, instance, api_key, dest_e164, message_text, timeout=timeout)
-		return True, "sent"
-	except Exception:
+		whatsapp.send_text(base_url, instance, api_key, dest, message_text, timeout=timeout)
+		return True, "sent", instance, ""
+	except Exception as exc:
 		frappe.log_error(
 			title="custom_webshop: service request WhatsApp notification failed",
 			message=frappe.get_traceback(),
 		)
-		return False, "send_failed"
+		return False, "send_failed", instance, str(exc)[:500]
+
+
+def deliver_whatsapp_outbox(outbox_name):
+	"""Attempt delivery for a single Webshop WhatsApp Outbox record with backoff retry."""
+	if not outbox_name or not frappe.db.exists("Webshop WhatsApp Outbox", outbox_name):
+		return {"sent": False, "status": "not_found", "error": "Outbox record not found."}
+
+	doc = frappe.get_doc("Webshop WhatsApp Outbox", outbox_name)
+	if doc.status == "Sent":
+		return {"sent": True, "status": "Sent", "error": ""}
+
+	ok, _code, instance, err = _send_service_whatsapp_notification(
+		doc.recipient_jid,
+		doc.message,
+		sender_phone=doc.sender_phone or "",
+	)
+
+	now_dt = now_datetime()
+	if instance:
+		doc.instance_name = instance
+
+	if ok:
+		doc.status = "Sent"
+		doc.sent_at = now_dt
+		doc.next_retry_at = None
+		doc.last_error = ""
+	else:
+		doc.retry_count = cint(doc.retry_count) + 1
+		max_retries = cint(doc.max_retries) or len(RETRY_BACKOFF_MINUTES)
+		doc.last_error = (err or "Evolution API send failed")[:500]
+		if doc.retry_count < max_retries:
+			backoff_idx = min(doc.retry_count - 1, len(RETRY_BACKOFF_MINUTES) - 1)
+			doc.status = "Pending Retry"
+			doc.next_retry_at = add_to_date(now_dt, minutes=RETRY_BACKOFF_MINUTES[backoff_idx])
+		else:
+			doc.status = "Failed"
+			doc.next_retry_at = None
+
+		# Alert Desk managers immediately on the first failed delivery attempt (no email)
+		if doc.retry_count == 1:
+			_notify_desk_managers_whatsapp_failed(doc, doc.last_error)
+
+	doc.flags.ignore_permissions = True
+	doc.save(ignore_permissions=True)
+	if not frappe.flags.in_test:
+		frappe.db.commit()
+
+	return {"sent": ok, "status": doc.status, "error": doc.last_error or ""}
+
+
+def _queue_service_whatsapp_notification(
+	recipient_jid,
+	message_text,
+	sender_phone="",
+	recipient_label="",
+	service_name=None,
+	lead_name=None,
+):
+	"""Persist a Webshop WhatsApp Outbox record and enqueue immediate background delivery."""
+	outbox = frappe.get_doc({
+		"doctype": "Webshop WhatsApp Outbox",
+		"status": "Queued",
+		"service": service_name if (service_name and frappe.db.exists("Webshop Service", service_name)) else None,
+		"reference_doctype": "Lead",
+		"reference_name": lead_name,
+		"sender_phone": (sender_phone or "").strip(),
+		"recipient_jid": (recipient_jid or "").strip(),
+		"recipient_label": (recipient_label or "").strip(),
+		"retry_count": 0,
+		"max_retries": len(RETRY_BACKOFF_MINUTES),
+		"message": message_text,
+	})
+	outbox.flags.ignore_permissions = True
+	outbox.insert(ignore_permissions=True)
+
+	if frappe.flags.in_test:
+		res = deliver_whatsapp_outbox(outbox.name)
+		return outbox.name, bool(res.get("sent")), res.get("status") or "Queued"
+
+	frappe.enqueue(
+		"custom_webshop.api.services.deliver_whatsapp_outbox",
+		queue="short",
+		outbox_name=outbox.name,
+		enqueue_after_commit=True,
+	)
+	return outbox.name, False, "queued"
+
+
+def process_whatsapp_outbox_retries():
+	"""Scheduled every 5 minutes to retry Pending Retry WhatsApp outbox messages."""
+	if not frappe.db.exists("DocType", "Webshop WhatsApp Outbox"):
+		return
+	due_names = frappe.get_all(
+		"Webshop WhatsApp Outbox",
+		filters={
+			"status": "Pending Retry",
+			"next_retry_at": ["<=", now_datetime()],
+		},
+		pluck="name",
+		order_by="next_retry_at asc",
+		limit_page_length=25,
+	)
+	for name in due_names:
+		try:
+			deliver_whatsapp_outbox(name)
+		except Exception:
+			frappe.log_error(
+				title=f"custom_webshop: WhatsApp outbox retry crashed ({name})",
+				message=frappe.get_traceback(),
+			)
+
+
+@frappe.whitelist()
+def get_whatsapp_groups(sender_phone=""):
+	"""Fetch WhatsApp groups from Evolution API for the /admin Services Manager."""
+	frappe.only_for(ADMIN_ROLES)
+	from custom_webshop.signup import whatsapp
+
+	creds = _resolve_whatsapp_credentials()
+	if not creds:
+		frappe.throw(_("Evolution API credentials are not configured in Webshop Service WhatsApp Settings."))
+
+	base_url, default_instance, api_key, timeout = creds
+	instance = _resolve_sender_instance(base_url, default_instance, api_key, sender_phone, timeout=timeout)
+	try:
+		groups = whatsapp.fetch_groups(base_url, instance, api_key, timeout=timeout)
+	except Exception as exc:
+		frappe.throw(_("Could not fetch WhatsApp groups from Evolution API: {0}").format(str(exc)))
+
+	return {"instance": instance, "groups": groups}
+
+
+@frappe.whitelist()
+def send_test_whatsapp_group_message(group_jid, sender_phone="", service_title=""):
+	"""Send a test WhatsApp message to a group from /admin to verify configuration."""
+	frappe.only_for(ADMIN_ROLES)
+	clean_jid = (group_jid or "").strip()
+	if not clean_jid.endswith("@g.us"):
+		frappe.throw(_("Invalid WhatsApp Group ID. It must end with @g.us."))
+
+	label = (service_title or "").strip() or "Webshop Services"
+	msg = (
+		"✅ *رسالة اختبار من موقع CNCLeaders*\n"
+		f"• *الخدمة:* {label}\n"
+		f"• *الوقت:* {format_datetime(now_datetime(), 'yyyy-MM-dd HH:mm')}\n"
+		"تم ربط إشعارات طلبات الخدمة بهذه المجموعة بنجاح."
+	)
+	ok, code, instance, err = _send_service_whatsapp_notification(
+		clean_jid, msg, sender_phone=sender_phone
+	)
+	if not ok:
+		frappe.throw(_("Failed to send test WhatsApp message ({0}): {1}").format(code, err))
+	return {"success": True, "instance": instance, "message": _("Test message sent to WhatsApp group.")}
+
+
+@frappe.whitelist()
+def retry_whatsapp_outbox(outbox_name):
+	"""Manually retry a pending/failed Webshop WhatsApp Outbox record."""
+	frappe.only_for(ADMIN_ROLES)
+	return deliver_whatsapp_outbox(outbox_name)
 
 
 def _resolve_service_record(service_name, service_title):
+	fields = ["name", "service_title", "notify_phone", "notify_group_jid", "notify_group_name"]
 	if service_name and frappe.db.exists("Webshop Service", service_name):
 		return frappe.db.get_value(
 			"Webshop Service",
 			service_name,
-			["name", "service_title", "notify_phone"],
+			fields,
 			as_dict=True,
 		)
 	if service_title:
 		return frappe.db.get_value(
 			"Webshop Service",
 			{"service_title": service_title},
-			["name", "service_title", "notify_phone"],
+			fields,
 			as_dict=True,
 		)
 	return None
@@ -608,7 +908,10 @@ def submit_service_request(
 
 	service_row = _resolve_service_record(service_name, clean_service)
 	effective_service_title = (service_row.get("service_title") if service_row else None) or clean_service
-	notify_phone = (service_row.get("notify_phone") if service_row else None) or ""
+	resolved_service_name = service_row.get("name") if service_row else None
+	sender_phone = _resolve_default_sender_phone() or (service_row.get("notify_phone") if service_row else None) or ""
+	target_group_jid = _resolve_default_group_jid() or (service_row.get("notify_group_jid") if service_row else None) or ""
+	target_group_name = (service_row.get("notify_group_name") if service_row else None) or ""
 
 	profile = _collect_existing_party_profile(clean_phone)
 	is_registered = profile["is_registered"]
@@ -616,32 +919,24 @@ def submit_service_request(
 	registered_names = profile["registered_names"]
 	display_registered_name = profile["display_registered_name"]
 
+	# Never disclose existing customer names to unauthenticated guests.
+	# Match silently on the server and record full context inside the Lead for staff.
 	name_matched = is_registered and any(names_match(repaired_typed_name, rn) for rn in registered_names)
-	if is_registered and display_registered_name and not name_matched:
-		if confirm_choice not in ("use_existing", "use_typed"):
-			return {
-				"success": False,
-				"needs_confirmation": True,
-				"registered_name": display_registered_name,
-				"typed_name": repaired_typed_name,
-			}
 
 	request_dt = now_datetime()
 	request_time_str = format_datetime(request_dt, "yyyy-MM-dd HH:mm")
 
-	use_existing_identity = is_registered and (name_matched or confirm_choice == "use_existing" or not display_registered_name)
-	lead_person_name = (
-		display_registered_name
-		if (confirm_choice == "use_existing" and display_registered_name)
-		else repaired_typed_name
-	)
+	use_existing_identity = is_registered and (name_matched or not display_registered_name)
+	lead_person_name = repaired_typed_name
 
 	if not is_registered:
 		registration_status = "عميل جديد (غير مسجل)"
 	elif use_existing_identity:
 		registration_status = "مسجل لدينا على السيستم"
 	else:
-		registration_status = f"الرقم مسجل باسم ({display_registered_name}) — العميل اختار اسم ({repaired_typed_name})"
+		registration_status = (
+			f"الرقم مسجل باسم ({display_registered_name}) — الاسم المدخل ({repaired_typed_name}) يحتاج مراجعة"
+		)
 
 	linked_summary = "\n".join(profile["plain_lines"]) if profile["plain_lines"] else "لا يوجد ارتباطات سابقة"
 
@@ -674,6 +969,10 @@ def submit_service_request(
 				lead_data["source"] = "Existing Customer"
 
 	lead = frappe.get_doc(lead_data)
+
+	# Allow repeat service requests from existing customers whose Contact
+	# backfills an email_id already used on an earlier Lead.
+	lead.check_email_id_is_unique = lambda: None
 
 	if existing_contact:
 		# Reuse the existing Contact (or prevent duplicate Contact creation if declined)
@@ -750,27 +1049,37 @@ def submit_service_request(
 	lead.add_comment("Comment", text="\n".join(comment_lines))
 
 	whatsapp_sent = False
-	whatsapp_status = "no_phone_configured"
-	if notify_phone:
+	whatsapp_status = "no_target_configured"
+	whatsapp_outbox = None
+	target_recipient = target_group_jid or sender_phone
+	target_label = target_group_name or target_recipient
+	if target_recipient:
+		phone_digits = re.sub(r"\D", "", clean_phone or "")
+		lead_url = get_url_to_form("Lead", lead.name)
 		wa_lines = [
 			"🔔 *طلب خدمة جديد من الموقع*",
 			f"• *الخدمة:* {effective_service_title}",
 			f"• *وقت الطلب:* {request_time_str}",
 			f"• *الاسم:* {lead_person_name}",
+			f"• *صفة الطلب:* {'شركة / مصنع' if clean_company else 'فردي'}",
 		]
 		if clean_company:
 			wa_lines.append(f"• *الشركة / المصنع:* {clean_company}")
-		wa_lines.extend([
-			f"• *الهاتف:* {clean_phone}",
-			f"• *حالة العميل:* {registration_status}",
-		])
-		if profile["plain_lines"]:
-			wa_lines.append("• *الارتباطات على السيستم:*")
-			wa_lines.extend([f"  - {line}" for line in profile["plain_lines"]])
+		wa_lines.append(f"• *الهاتف:* {clean_phone}")
+		if phone_digits:
+			wa_lines.append(f"• *محادثة سريعة:* https://wa.me/{phone_digits}")
 		if clean_details:
-			wa_lines.append(f"• *التفاصيل:* {clean_details}")
+			wa_lines.append(f"• *ملاحظات:* {clean_details}")
 		wa_lines.append(f"• *رقم الـ Lead:* {lead.name}")
-		whatsapp_sent, whatsapp_status = _send_service_whatsapp_notification(notify_phone, "\n".join(wa_lines))
+		wa_lines.append(f"• *رابط الـ Lead:* {lead_url}")
+		whatsapp_outbox, whatsapp_sent, whatsapp_status = _queue_service_whatsapp_notification(
+			recipient_jid=target_recipient,
+			message_text="\n".join(wa_lines),
+			sender_phone=sender_phone if target_group_jid else "",
+			recipient_label=target_label,
+			service_name=resolved_service_name,
+			lead_name=lead.name,
+		)
 
 	if not frappe.flags.in_test:
 		frappe.db.commit()
@@ -781,5 +1090,6 @@ def submit_service_request(
 		"is_registered": is_registered,
 		"whatsapp_sent": whatsapp_sent,
 		"whatsapp_status": whatsapp_status,
+		"whatsapp_outbox": whatsapp_outbox,
 		"message": _("Service request submitted successfully."),
 	}

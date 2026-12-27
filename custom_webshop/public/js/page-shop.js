@@ -236,7 +236,7 @@ function renderHeroSlides() {
 
         const bgOrMediaHTML = isContain
             ? (safeImg
-                ? `<div class="hero-slide-media"><img class="hero-slide-img" src="${safeImg}" alt="${Store.escapeHtml(slide.title || "Hero slide")}"></div>`
+                ? `<div class="hero-slide-media"><div class="hero-slide-media-blur" style="background-image:url('${safeImg}');"></div><img class="hero-slide-img" src="${safeImg}" alt="${Store.escapeHtml(slide.title || "Hero slide")}"></div>`
                 : "")
             : `<div class="hero-slide-bg hero-slide-bg--pos-${pos}" style="background-image:url('${safeImg}');"></div>`;
 
@@ -580,11 +580,11 @@ function renderTrendingGrid(products) {
 }
 
 /* ── Technical Services Section & Modal ──────────────────────────────────── */
-const SERVICE_ICON_GLYPHS = {
-    "صيانة ⚙": "⚙",
-    "سن بنط 🔧": "🔧",
-    "هندسة 📐": "📐",
-    "تركيب 🏭": "🏭",
+const SERVICE_LUCIDE_ICONS = {
+    "صيانة ⚙": "settings",
+    "سن بنط 🔧": "wrench",
+    "هندسة 📐": "compass",
+    "تركيب 🏭": "factory",
 };
 
 function countServiceNameParts(raw) {
@@ -615,8 +615,19 @@ function syncServiceRequesterTypeUI() {
         if (!isCompany) companyInput.value = "";
     }
     if (nameLabel) {
-        nameLabel.textContent = isCompany ? "اسم المسؤول الثلاثي *" : "الاسم الثلاثي *";
+        nameLabel.textContent = isCompany ? Store.t("srv_label_contact_name") : Store.t("srv_label_name");
     }
+}
+
+function sanitizePublicErrorMessage(rawMessage) {
+    const raw = String(rawMessage || "").trim();
+    if (!raw) return Store.t("srv_err_generic");
+    // Strip any HTML tags and never expose internal Desk URLs or doc links to guests
+    const plain = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (!plain || /\/app\/|http:\/\/127\.0\.0\.1|CRM-LEAD-/i.test(plain)) {
+        return Store.t("srv_err_generic");
+    }
+    return plain;
 }
 
 function hideServiceConfirmation() {
@@ -640,6 +651,7 @@ function openServiceModal(selectedService = "") {
     syncServiceRequesterTypeUI();
     hideServiceConfirmation();
     modal.classList.add("is-open");
+    if (window.lucide) lucide.createIcons({ nodes: [modal] });
 }
 
 function closeServiceModal() {
@@ -667,11 +679,13 @@ function renderServicesSection(servicesList) {
     }
 
     section.style.display = "";
+    const ctaLabel = Store.t("srv_cta_btn").replace(/\s*[←→]\s*$/, "");
+
     grid.innerHTML = servicesList.map(srv => {
         const title = Store.escapeHtml(srv.service_title || "");
         const desc = Store.escapeHtml(srv.description || "");
         const color = ["blue", "amber", "emerald"].includes(srv.accent_color) ? srv.accent_color : "blue";
-        const glyph = Store.escapeHtml(srv.icon_glyph || SERVICE_ICON_GLYPHS[srv.icon_type] || "⚙");
+        const lucideName = SERVICE_LUCIDE_ICONS[srv.icon_type] || "settings";
         const features = Array.isArray(srv.features) ? srv.features : [];
         const featuresHTML = features.length
             ? `<ul class="cnc-service-list">${features.map(f => `<li>${Store.escapeHtml(f)}</li>`).join("")}</ul>`
@@ -686,25 +700,32 @@ function renderServicesSection(servicesList) {
             ? `cnc-service-card has-bg-image cnc-service-card--${fit} cnc-service-card--pos-${pos}`
             : "cnc-service-card";
         const mediaHTML = bgImg
-            ? (fit === "cover"
-                ? `<div class="cnc-service-card-bg" style="background-image:url('${safeImg}');"></div>`
-                : `<div class="cnc-service-card-media"><img class="cnc-service-card-img" src="${safeImg}" alt="${title}"></div>`)
+            ? `<div class="cnc-service-card-media"><div class="cnc-service-card-media-blur" style="background-image:url('${safeImg}');"></div><img class="cnc-service-card-img" src="${safeImg}" alt="${title}"></div>`
             : "";
 
         return `
             <div class="${cardClasses}">
                 ${mediaHTML}
                 <div class="cnc-service-card-body">
-                    <div class="cnc-service-icon icon-${color}">${glyph}</div>
-                    <h3>${title}</h3>
+                    <div class="cnc-service-card-head">
+                        <div class="cnc-service-icon icon-${color}">
+                            <i data-lucide="${lucideName}"></i>
+                        </div>
+                        <h3>${title}</h3>
+                    </div>
                     ${desc ? `<p>${desc}</p>` : ""}
                     ${featuresHTML}
                 </div>
-                <button type="button" class="cnc-service-btn" data-service-title="${title}">
-                    اطلب الخدمة ←
-                </button>
+                <div class="cnc-service-card-footer">
+                    <button type="button" class="cnc-service-btn" data-service-title="${title}">
+                        <span>${Store.escapeHtml(ctaLabel)}</span>
+                        <i data-lucide="arrow-right"></i>
+                    </button>
+                </div>
             </div>`;
     }).join("");
+
+    if (window.lucide) lucide.createIcons({ nodes: [grid] });
 
     if (typeSelect) {
         typeSelect.innerHTML = servicesList.map(srv => {
@@ -801,7 +822,7 @@ function initServicesSection() {
 
             if (isCompany && !companyName) {
                 if (statusEl) {
-                    statusEl.textContent = "يرجى إدخال اسم الشركة أو المصنع.";
+                    statusEl.textContent = Store.t("srv_err_company");
                     statusEl.className = "cnc-status-msg cnc-status-error";
                 }
                 companyInput?.focus();
@@ -810,7 +831,7 @@ function initServicesSection() {
 
             if (!serviceType || !customerName || !rawPhone) {
                 if (statusEl) {
-                    statusEl.textContent = "يرجى إدخال الاسم الثلاثي ورقم الهاتف.";
+                    statusEl.textContent = Store.t("srv_err_required");
                     statusEl.className = "cnc-status-msg cnc-status-error";
                 }
                 return;
@@ -818,7 +839,7 @@ function initServicesSection() {
 
             if (countServiceNameParts(customerName) < 3) {
                 if (statusEl) {
-                    statusEl.textContent = "يرجى إدخال الاسم ثلاثياً على الأقل (الاسم الأول واسم الأب واسم العائلة).";
+                    statusEl.textContent = Store.t("srv_err_name_parts");
                     statusEl.className = "cnc-status-msg cnc-status-error";
                 }
                 nameInput?.focus();
@@ -840,7 +861,7 @@ function initServicesSection() {
             isSubmittingService = true;
             if (submitBtn) {
                 submitBtn.disabled = true;
-                submitBtn.textContent = "جاري الإرسال...";
+                submitBtn.textContent = Store.t("srv_btn_submitting");
             }
             if (confirmYesBtn) confirmYesBtn.disabled = true;
             if (confirmNoBtn) confirmNoBtn.disabled = true;
@@ -850,7 +871,7 @@ function initServicesSection() {
             }
 
             try {
-                const res = await Store.call("custom_webshop.api.services.submit_service_request", {
+                await Store.call("custom_webshop.api.services.submit_service_request", {
                     service_type: serviceType,
                     service_name: serviceName,
                     requester_type: requesterType,
@@ -863,36 +884,28 @@ function initServicesSection() {
                     name_confirmation: nameConfirmation,
                 });
 
-                if (res && res.needs_confirmation) {
-                    const regName = res.registered_name || "";
-                    if (confirmBox && confirmText && confirmYesBtn && confirmNoBtn) {
-                        confirmText.textContent = `هذا الرقم مسجل عندنا باسم ( ${regName} )، هل هذا إنت؟`;
-                        confirmYesBtn.textContent = `نعم، هذا أنا (${regName})`;
-                        confirmNoBtn.textContent = `لا، شخص آخر (الاسم: ${customerName})`;
-                        confirmBox.style.display = "block";
-                    }
-                    return;
-                }
-
                 hideServiceConfirmation();
+                const successMsg = Store.t("srv_success");
                 if (statusEl) {
-                    statusEl.textContent = "تم استلام طلبك بنجاح! سيتواصل معك فريق CNCLeaders في اقرب وقت ممكن";
+                    statusEl.textContent = successMsg;
                     statusEl.className = "cnc-status-msg cnc-status-success";
+                    statusEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 }
+                Store.toast(successMsg, "success");
                 form.reset();
                 phonePicker?.reset();
                 syncServiceRequesterTypeUI();
-                setTimeout(closeServiceModal, 2000);
+                setTimeout(closeServiceModal, 2800);
             } catch (err) {
                 if (statusEl) {
-                    statusEl.textContent = err?.message || "حدث خطأ أثناء الإرسال. يرجى المحاولة مرة أخرى.";
+                    statusEl.textContent = sanitizePublicErrorMessage(err?.message);
                     statusEl.className = "cnc-status-msg cnc-status-error";
                 }
             } finally {
                 isSubmittingService = false;
                 if (submitBtn) {
                     submitBtn.disabled = false;
-                    submitBtn.textContent = "إرسال طلب الخدمة";
+                    submitBtn.textContent = Store.t("srv_btn_submit");
                 }
                 if (confirmYesBtn) confirmYesBtn.disabled = false;
                 if (confirmNoBtn) confirmNoBtn.disabled = false;
@@ -1006,6 +1019,8 @@ document.addEventListener("DOMContentLoaded", () => {
         loadBrands();
         loadToolFamilyCarousels();
         loadHomeProducts();
+        loadServices();
+        syncServiceRequesterTypeUI();
         window.__cncServicePhonePicker?.refreshLanguage(Store.lang);
     });
 });

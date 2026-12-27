@@ -965,8 +965,7 @@ def get_items_by_tool_family(tool_family, material=None, start=0, page_length=20
 		as_dict=True,
 	)
 
-	for row in rows:
-		row["in_stock"] = True
+	_attach_stock_status(rows)
 
 	return {"items": rows, "total": len(rows)}
 
@@ -980,6 +979,35 @@ _CATALOG_SORT_ORDER = {
 	"price-asc": "price ASC, wi.web_item_name, wi.name",
 	"price-desc": "price DESC, wi.web_item_name, wi.name",
 }
+
+
+def _attach_stock_status(items):
+	"""Populate `stock_qty` and `in_stock` from `tabBin` in a single query."""
+	if not items:
+		return
+	codes = list({row.get("item_code") for row in items if row.get("item_code")})
+	if not codes:
+		for row in items:
+			row["stock_qty"] = 0
+			row["in_stock"] = False
+		return
+
+	placeholders = ", ".join(["%s"] * len(codes))
+	bin_rows = frappe.db.sql(
+		f"""
+		SELECT item_code, COALESCE(SUM(actual_qty), 0) AS total_qty
+		FROM `tabBin`
+		WHERE item_code IN ({placeholders})
+		GROUP BY item_code
+		""",
+		codes,
+		as_dict=True,
+	)
+	qty_map = {r.item_code: float(r.total_qty or 0) for r in bin_rows}
+	for row in items:
+		qty = qty_map.get(row.get("item_code"), 0.0)
+		row["stock_qty"] = qty
+		row["in_stock"] = qty > 0
 
 
 def _catalog_page(items, page, size, total):
@@ -1239,8 +1267,7 @@ def get_catalog_products(
 		by_code.setdefault(row.item_code, row)
 	items = [by_code[code] for code in page_codes if code in by_code]
 
-	for row in items:
-		row["in_stock"] = True
+	_attach_stock_status(items)
 
 	return _catalog_page(items, page, size, total)
 
@@ -1386,11 +1413,12 @@ def get_trending_products(limit=6):
 	for code in codes:
 		row = by_code.get(code)
 		if row:
-			row["in_stock"] = True
 			row["sold_qty"] = sold_map.get(code, 0)
 			items.append(row)
 		if len(items) >= limit:
 			break
+
+	_attach_stock_status(items)
 
 	return {"items": items}
 

@@ -192,9 +192,9 @@
             <section id="services-section" style="display:none;">
                 <div class="cnc-services-container">
                     <div class="cnc-services-header">
-                        <span class="cnc-services-badge">خدمات صناعية متكاملة</span>
-                        <h2 class="cnc-services-title">خدمات CNCLeaders الفنية والصناعية</h2>
-                        <p class="cnc-services-subtitle">
+                        <span class="cnc-services-badge" data-i18n="srv_badge">خدمات صناعية متكاملة</span>
+                        <h2 class="cnc-services-title" data-i18n="srv_title">خدمات CNCLeaders الفنية والصناعية</h2>
+                        <p class="cnc-services-subtitle" data-i18n="srv_subtitle">
                             نقدم حلولاً متكاملة لدعم الورش والمصانع، بدءاً من صيانة الماكينات وحتى سنّ وإعادة تأهيل
                             أدوات
                             القطع بدقة عالية.
@@ -215,73 +215,75 @@
         aria-labelledby="service-modal-title">
         <div class="cnc-modal-box">
             <div class="cnc-modal-header">
-                <div>
-                    <h3 id="service-modal-title">طلب خدمة فنية / صيانة</h3>
-                    <p>سيتواصل معك فريق CNCLeaders في اقرب وقت ممكن</p>
+                <div class="cnc-modal-header-main">
+                    <div class="cnc-modal-header-icon">
+                        <i data-lucide="wrench"></i>
+                    </div>
+                    <div>
+                        <h3 id="service-modal-title" data-i18n="srv_modal_title">طلب خدمة فنية / صيانة</h3>
+                        <p data-i18n="srv_modal_subtitle">سيتواصل معك فريق CNCLeaders في اقرب وقت ممكن</p>
+                    </div>
                 </div>
-                <button type="button" class="cnc-close-btn" id="close-service-modal-btn" aria-label="إغلاق">✕</button>
+                <button type="button" class="cnc-close-btn" id="close-service-modal-btn" aria-label="Close">
+                    <i data-lucide="x"></i>
+                </button>
             </div>
 
-            <form id="serviceRequestForm" class="cnc-modal-body">
-                <div class="cnc-form-group">
-                    <label for="serviceTypeInput">نوع الخدمة المطلوبة</label>
-                    <select id="serviceTypeInput" name="service_type" class="cnc-select" required>
-                        <!-- Populated dynamically from active Webshop Service records -->
-                    </select>
-                </div>
-
-                <div class="cnc-form-group">
-                    <label>صفة مقدم الطلب</label>
-                    <div class="cnc-requester-toggle" id="serviceRequesterType">
-                        <label class="cnc-requester-pill is-selected">
-                            <input type="radio" name="requester_type" value="individual" checked>
-                            <span>فردي</span>
-                        </label>
-                        <label class="cnc-requester-pill">
-                            <input type="radio" name="requester_type" value="company">
-                            <span>تابع لشركة / مصنع</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="cnc-form-group" id="serviceCompanyGroup" style="display:none;">
-                    <label for="customerCompanyInput">اسم الشركة / المصنع *</label>
-                    <input type="text" id="customerCompanyInput" name="company_name" class="cnc-input"
-                        placeholder="مثال: مصنع النخبة للأخشاب والـ CNC">
-                </div>
-
-                <div class="cnc-form-row">
+            <form id="serviceRequestForm" class="cnc-modal-form">
+                <div class="cnc-modal-body">
                     <div class="cnc-form-group">
-                        <label for="customerNameInput" id="customerNameLabel">الاسم الثلاثي *</label>
-                        <input type="text" id="customerNameInput" name="customer_name" class="cnc-input"
-                            placeholder="مثال: أحمد صبري أمين" required>
+                        <label for="serviceTypeInput" data-i18n="srv_label_type">نوع الخدمة المطلوبة</label>
+                        <select id="serviceTypeInput" name="service_type" class="cnc-select" required>
+                            <!-- Populated dynamically from active Webshop Service records -->
+                        </select>
                     </div>
+
+                    <div class="cnc-form-group">
+                        <label data-i18n="srv_label_requester">صفة مقدم الطلب</label>
+                        <div class="cnc-requester-toggle" id="serviceRequesterType">
+                            <label class="cnc-requester-pill is-selected">
+                                <input type="radio" name="requester_type" value="individual" checked>
+                                <i data-lucide="user"></i>
+                                <span data-i18n="srv_req_individual">فردي</span>
+                            </label>
+                            <label class="cnc-requester-pill">
+                                <input type="radio" name="requester_type" value="company">
+                                <i data-lucide="building-2"></i>
+                                <span data-i18n="srv_req_company">تابع لشركة / مصنع</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="cnc-form-group" id="serviceCompanyGroup" style="display:none;">
+                        <label for="customerCompanyInput" data-i18n="srv_label_company">اسم الشركة / المصنع *</label>
+                        <input type="text" id="customerCompanyInput" name="company_name" class="cnc-input"
+                            data-i18n-placeholder="srv_ph_company" placeholder="مثال: مصنع النخبة للأخشاب والـ CNC">
+                    </div>
+
+                    <div class="cnc-form-group">
+                        <label for="customerNameInput" id="customerNameLabel" data-i18n="srv_label_name">الاسم الثلاثي *</label>
+                        <input type="text" id="customerNameInput" name="customer_name" class="cnc-input"
+                            data-i18n-placeholder="srv_ph_name" placeholder="مثال: أحمد صبري أمين" required>
+                    </div>
+
                     <div class="cnc-form-group" id="servicePhonePicker">
-                        <label for="customerPhoneInput">رقم الهاتف / واتساب *</label>
+                        <label for="customerPhoneInput" data-i18n="srv_label_phone">رقم الهاتف / واتساب *</label>
                         <input type="tel" id="customerPhoneInput" name="customer_phone" class="cnc-input"
                             placeholder="100 123 4567" dir="ltr" style="text-align: left;" required>
                     </div>
-                </div>
 
-                <div class="cnc-form-group">
-                    <label for="serviceDetailsInput">تفاصيل الماكينة أو أدوات القطع (اختياري)</label>
-                    <textarea id="serviceDetailsInput" name="details" rows="3" class="cnc-textarea"
-                        placeholder="اكتب نوع الماكينة، العطل، أو عدد ومقاسات البنط المطلوب سنّها..."></textarea>
-                </div>
-
-                <div id="serviceConfirmBox" class="cnc-confirm-box" style="display:none;">
-                    <p id="serviceConfirmText" class="cnc-confirm-text"></p>
-                    <div class="cnc-confirm-actions">
-                        <button type="button" id="serviceConfirmExistingBtn" class="cnc-confirm-btn-yes"></button>
-                        <button type="button" id="serviceConfirmTypedBtn" class="cnc-confirm-btn-no"></button>
+                    <div class="cnc-form-group">
+                        <label for="serviceDetailsInput" data-i18n="srv_label_details">تفاصيل الماكينة أو أدوات القطع (اختياري)</label>
+                        <textarea id="serviceDetailsInput" name="details" rows="3" class="cnc-textarea"
+                            data-i18n-placeholder="srv_ph_details" placeholder="اكتب نوع الماكينة، العطل، أو عدد ومقاسات البنط المطلوب سنّها..."></textarea>
                     </div>
-                </div>
 
-                <div id="formStatusMessage" class="cnc-status-msg"></div>
+                    <div id="formStatusMessage" class="cnc-status-msg"></div>
+                </div>
 
                 <div class="cnc-modal-actions">
-                    <button type="submit" id="submitServiceBtn" class="cnc-submit-btn">إرسال طلب الخدمة</button>
-                    <button type="button" class="cnc-cancel-btn" id="cancel-service-modal-btn">إلغاء</button>
+                    <button type="submit" id="submitServiceBtn" class="cnc-submit-btn" data-i18n="srv_btn_submit">إرسال طلب الخدمة</button>
+                    <button type="button" class="cnc-cancel-btn" id="cancel-service-modal-btn" data-i18n="srv_btn_cancel">إلغاء</button>
                 </div>
             </form>
         </div>

@@ -114,16 +114,19 @@ function renderDetailView(item, productInfoData, bootstrap, specifications) {
 
     document.title = `CNCLeaders | ${displayName}`;
 
-    const stockHTML = "";
+    const stockHTML = !inStock
+        ? `<div class="product-stock-notice product-stock-notice--detail">${escapeHtml(Store.t("stock_out"))}</div>`
+        : "";
 
-    const canAddToCart = cartSettings.enabled !== false
+    const canAddToCart = inStock
+        && cartSettings.enabled !== false
         && (productInfo.price || !cartSettings.hide_price_for_guest || !Store.isGuest);
 
     const addBtnHTML = canAddToCart
         ? `<button class="btn btn-primary" style="flex-grow:1;" onclick="addDetailItemToCart()">
                <i data-lucide="shopping-cart"></i> ${Store.t("btn_add_to_cart")}
            </button>`
-        : `<button class="btn btn-primary disabled" disabled style="flex-grow:1;">${Store.t("btn_add_to_cart")}</button>`;
+        : `<button class="btn btn-primary disabled" disabled style="flex-grow:1;">${!inStock ? escapeHtml(Store.t("stock_out")) : Store.t("btn_add_to_cart")}</button>`;
 
     const wishlistHTML = wishlistEnabled
         ? `<button type="button" class="detail-wishlist-btn ${currentWished ? "wished" : ""}" id="detail-wishlist-btn" onclick="toggleDetailWishlist()" title="Wishlist">

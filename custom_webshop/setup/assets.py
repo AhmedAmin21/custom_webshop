@@ -24,6 +24,8 @@ _TRACKED_ASSETS = (
 	"css/shop.css",
 	"js/store.js",
 	"js/page-shop.js",
+	"js/page-catalog.js",
+	"js/page-product.js",
 	"js/page-admin.js",
 	"js/admin-services.js",
 )

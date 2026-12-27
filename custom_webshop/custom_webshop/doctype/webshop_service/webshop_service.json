@@ -11,6 +11,8 @@
   "icon_type",
   "accent_color",
   "notify_phone",
+  "notify_group_jid",
+  "notify_group_name",
   "column_break_service",
   "sequence",
   "is_active",
@@ -48,11 +50,23 @@
    "options": "blue\namber\nemerald"
   },
   {
-   "description": "WhatsApp number to notify when a visitor requests this service (e.g. 01012345678 or +201012345678).",
+   "description": "Sender WhatsApp phone (Evolution API instance phone that sends the alert, e.g. +201012345678).",
    "fieldname": "notify_phone",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Notification WhatsApp Phone"
+   "label": "Sender WhatsApp Phone"
+  },
+  {
+   "description": "Target WhatsApp Group JID to receive service request alerts (e.g. 120363XXXXXXXXXXXX@g.us).",
+   "fieldname": "notify_group_jid",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Target WhatsApp Group ID"
+  },
+  {
+   "fieldname": "notify_group_name",
+   "fieldtype": "Data",
+   "label": "Target WhatsApp Group Name"
   },
   {
    "fieldname": "column_break_service",

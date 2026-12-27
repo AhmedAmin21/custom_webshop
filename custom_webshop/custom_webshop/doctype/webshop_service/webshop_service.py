@@ -47,3 +47,13 @@ class WebshopService(Document):
 		else:
 			self.notify_phone = ""
 
+		raw_group = (self.get("notify_group_jid") or "").strip()
+		if raw_group:
+			if not raw_group.endswith("@g.us"):
+				frappe.throw(_("Invalid WhatsApp Group ID. It must end with @g.us (e.g. 120363XXXXXXXXXXXX@g.us)."))
+			self.notify_group_jid = raw_group
+			self.notify_group_name = (self.get("notify_group_name") or "").strip()
+		else:
+			self.notify_group_jid = ""
+			self.notify_group_name = ""
+

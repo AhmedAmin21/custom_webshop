@@ -30,7 +30,7 @@ app_license = "mit"
 
 # include js, css files in header of web template
 web_include_css = "/assets/custom_webshop/css/cart.css"
-web_include_js = "/assets/custom_webshop/js/chatwoot.js"
+# web_include_js = "/assets/custom_webshop/js/chatwoot.js"
 
 # Every page's asset URLs carry the build stamp, so a rebuild is a new URL
 # rather than a change a twelve-hour cache header hides - see
@@ -192,6 +192,9 @@ doc_events = {
 
 scheduler_events = {
 	"cron": {
+		"*/5 * * * *": [
+			"custom_webshop.api.services.process_whatsapp_outbox_retries"
+		],
 		"*/10 * * * *": [
 			"custom_webshop.tasks.expire_unpaid_webshop_reservations"
 		]
