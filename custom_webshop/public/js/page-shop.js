@@ -304,10 +304,13 @@ function buildProductCard(item, badge = "") {
     const descHTML = rawDesc ? `<p class="product-card-desc">${Store.escapeHtml(rawDesc)}</p>` : "";
     const brand = item.brand || "";
     const brandHTML = brand ? `<div class="product-meta-specs"><div class="spec-line"><span>${Store.t("filter_brand")}:</span><span style="font-weight:700;">${Store.escapeHtml(brand)}</span></div></div>` : "";
-    const addBtn = `<button class="card-add-btn" onclick="addToCartItem('${item.item_code || item.name}')" title="${Store.t("btn_add_to_cart")}"><i data-lucide="shopping-cart"></i></button>`;
+    const isOutOfStock = item.in_stock === false || item.in_stock === 0;
+    const addBtn = isOutOfStock
+        ? `<button class="card-add-btn is-disabled" disabled title="${Store.escapeAttr(Store.t("stock_out"))}"><i data-lucide="shopping-cart"></i></button>`
+        : `<button class="card-add-btn" onclick="addToCartItem('${item.item_code || item.name}')" title="${Store.t("btn_add_to_cart")}"><i data-lucide="shopping-cart"></i></button>`;
 
     return `
-        <div class="product-card">
+        <div class="product-card${isOutOfStock ? " is-out-of-stock" : ""}">
             <div class="product-img-wrapper" onclick="window.location.href='${productHref}'">
                 <img src="${img}" alt="${Store.escapeAttr(displayName)}" class="product-img" loading="lazy" onerror="this.onerror=null;this.src='/assets/custom_webshop/images/placeholder.svg';">
                 ${badgeHTML}
