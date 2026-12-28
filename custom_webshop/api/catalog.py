@@ -46,6 +46,13 @@ def get_full_product_page_data(item_name):
 	# 2. Fetch product info (price, stock)
 	info = get_product_info_for_website(item_code=item_code, skip_quotation_creation=True) or {}
 
+	# Always compute real stock across all warehouses from tabBin so items whose
+	# Website Item has no `website_warehouse` set aren't falsely marked out of stock.
+	_attach_stock_status([item])
+	p_info = info.setdefault("product_info", {})
+	p_info["stock_qty"] = item.get("stock_qty", 0)
+	p_info["in_stock"] = 1 if item.get("in_stock") else 0
+
 	# Ensure price in product_info and item is always the latest Item Price
 	price_list = frappe.db.get_single_value("Webshop Settings", "price_list")
 	if price_list and item_code:
